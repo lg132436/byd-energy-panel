@@ -1,0 +1,27 @@
+# 后端运行依赖
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+SQLAlchemy>=2.0,<3.0
+openpyxl>=3.1,<4.0
+# 2.0（2026-11-27）：AI 解析要发 HTTP 请求调大模型接口。
+# ⚠ 必须写在这里：本地开发时 httpx 会随 fastapi[test] 被装进 .pydeps，
+#   容易误以为「本地能跑＝线上能跑」。生产镜像只装 requirements.txt，
+#   漏了这一条会导致容器启动即崩（实测：ModuleNotFoundError: No module named 'httpx'）。
+httpx>=0.27,<1.0
+
+# ---- OCR 运行环境 ----
+# ⚠ 这里**故意不写 rapidocr-onnxruntime**，它单独放在 requirements-ocr.txt。
+# 原因：rapidocr 声明的依赖是 opencv-python（完整版），会要求 libxcb/libGL，
+# 而 python:3.12-slim 里没有这些库，import cv2 直接报 libxcb.so.1 找不到。
+# 正确做法（Dockerfile 已按此执行）：
+#   1. 先装下面这些，其中用 opencv-python-headless 顶替 opencv-python；
+#   2. 再 pip install --no-deps -r requirements-ocr.txt。
+# 实测：headless 版在容器内 cv2/onnxruntime 均正常，真实截图 1.7 秒/张。
+opencv-python-headless>=4.10
+onnxruntime>=1.17
+numpy>=1.26
+Pillow>=10.0
+pyclipper>=1.3
+shapely>=2.0
+PyYAML>=6.0
+six>=1.16

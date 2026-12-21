@@ -1,0 +1,7 @@
+# OCR 引擎本体（单独一个文件，供 Dockerfile 用 --no-deps 安装）
+#
+# 为什么单独放：rapidocr-onnxruntime 的依赖里写的是 opencv-python（完整版），
+# 会把需要 X11 的 opencv 又装回来，导致容器内 import cv2 报 libxcb.so.1 缺失。
+# 所以必须先由 requirements.txt 装好 opencv-python-headless 及其余依赖，
+# 再用 `pip install --no-deps -r requirements-ocr.txt` 只装 rapidocr 本体。
+rapidocr-onnxruntime==1.4.4

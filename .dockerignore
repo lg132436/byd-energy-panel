@@ -1,0 +1,33 @@
+# 版本库 / 构建上下文中排除的文件
+
+# 依赖与构建缓存
+node_modules/
+.pnpm-store/
+.pydeps/
+.pip-tmp/
+.build-tmp/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest-work/
+
+# 运行时产物
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# 本地环境与编辑器
+.env
+.venv/
+venv/
+.idea/
+.vscode/
+*.log
+
+# 浏览器自动化留存的 profile
+.edge-*/
+
+# 前端构建产物（由 Dockerfile 内的 npm run build 生成）
+backend/app/static/assets/
+backend/app/static/index.html

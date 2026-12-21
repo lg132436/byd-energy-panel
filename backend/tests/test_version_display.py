@@ -1,0 +1,67 @@
+"""版本号统一为 2.0；显示在 side-brand-sub；系统设置提供检查更新（用户 2026-12-21）。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+FE = Path(__file__).resolve().parents[2] / "frontend" / "src"
+
+
+def _read(rel: str) -> str:
+    return (FE / rel).read_text(encoding="utf-8")
+
+
+def test_health_and_admin_config_report_version_2_0(client):
+    from app.version import APP_NAME
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["version"] == "2.0"
+
+    config = client.get("/api/admin/config")
+    assert config.status_code == 200
+    assert config.json()["version"] == "2.0"
+    assert config.json()["brand"]["title"] == APP_NAME
+    assert APP_NAME == "BYD车辆能耗与费用面板"
+
+
+def test_saved_default_brand_titles_are_renamed(session):
+    from app.services import brand, settings_store
+
+    for old in ("车辆能耗与成本面板", "车辆能耗与费用面板"):
+        settings_store.set(session, brand.KEY_TITLE, old)
+        session.flush()
+        assert brand.read_settings(session)["title"] == "BYD车辆能耗与费用面板"
+
+
+def test_version_shown_in_brand_sub_and_update_panel_in_settings():
+    app = _read("admin/AdminApp.vue")
+    assert '<div class="side-brand-sub">管理后台 v{{ auth.config.version || "2.0" }}</div>' in app
+    assert "top-version" not in app
+    home = _read("admin/views/AdminHome.vue")
+    assert "app-version-row" not in home
+    assert "app-version-pill" not in home
+
+    settings = _read("admin/views/AdminSettings.vue")
+    for token in ("版本与更新", "检查更新", "checkingUpdate", "checkUpdate", "updateResult", "BYD_UPDATE_REPO"):
+        assert token in settings, token
+    api = _read("api/index.js")
+    assert 'checkUpdate: () => http.get("/admin/update-check")' in api
+
+    # npm 严格要求 3 段 semver；业务/接口/镜像统一显示 2.0（等价 2.0.0）
+    pkg = json.loads((FE.parent / "package.json").read_text(encoding="utf-8"))
+    assert pkg["version"] == "2.0.0"
+    store = _read("admin/store.js")
+    assert 'version: "2.0"' in store
+
+
+def test_update_check_endpoint_requires_admin_and_reports_unconfigured(client, admin_client, monkeypatch):
+    monkeypatch.delenv("BYD_UPDATE_REPO", raising=False)
+    assert client.get("/api/admin/update-check").status_code in (401, 403)
+    res = admin_client.get("/api/admin/update-check")
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["configured"] is False
+    assert data["status"] == "unconfigured"
+    assert data["current_version"] == "2.0"

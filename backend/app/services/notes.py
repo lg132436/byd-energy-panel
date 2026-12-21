@@ -1,0 +1,127 @@
+"""统计总览「数据口径与注意事项」板块的文案。
+
+标题、副标题、正文都存在数据库 `app_settings` 里，由管理后台「系统设置」修改，
+前台刷新即生效 —— 这类说明文字会随统计口径的理解变化而调整，写死在模板里不合适。
+
+正文按「一行一条」的约定存成纯文本，前台渲染成列表；支持几个占位符，
+这样"覆盖哪几个月、明细到哪一天"这种动态信息不用手写死：
+
+    {month_start} {month_end} {month_count} {detail_start} {detail_end}
+"""
+
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from . import settings_store
+
+KEY_TITLE = "dashboard.notes_title"
+KEY_SUBTITLE = "dashboard.notes_subtitle"
+KEY_BODY = "dashboard.notes_body"
+
+DEFAULT_TITLE = "四、数据口径与注意事项"
+DEFAULT_SUBTITLE = "读图前请先确认"
+
+# 一行一条，前台渲染成 <li>
+DEFAULT_BODY = "\n".join(
+    [
+        "月度汇总覆盖 {month_start} – {month_end}（{month_count} 个月）；"
+        "明细记录为 {detail_start} – {detail_end}。",
+        "「年」列在原表中为合并单元格写法（仅跨年首月标注），系统已向下填充还原完整月份。",
+        "哨兵耗电为「充电度数 − 行驶耗电」的推算值，不是实测值；"
+        "出现负数说明存在未计入账本的充电（如 4S 店 / 免费充电）。",
+        "空值统一显示为「—」并在折线中断开，不按 0 处理；例如几乎未行驶的月份百公里油耗为空。",
+        "「油-实付」在原表部分记录为空，明细中保留空值；费用统计一律采用月度汇总表的金额口径。",
+        "车内 App 记录的「费用(APP参考)」与账本「油电总费用」口径不同，仅作对照，不作偏差结论。",
+        "KPI 的「平均百公里电耗 / 油耗」按筛选范围内总量加权计算"
+        "（行驶耗电 ÷ 纯电里程 × 100、耗油 ÷ 混动里程 × 100），不是月度数值的算术平均；"
+        "分母为 0 时显示「—」。",
+        "「累计耗电量」指行驶实际耗电，与「累计充电」（充入电量）不是同一口径；"
+        "两者差额为推算的哨兵 / 其他耗电。",
+        "「EV 每公里成本」= 充电金额 ÷ 纯电里程，「混动每公里成本」= 加油金额 ÷ 混动里程，"
+        "按里程口径分摊，未拆分混动模式下的电耗，仅作量级对照。",
+        "KPI 卡的「充电 / 加油次数」按月份范围全量统计，充电与加油明细已在顶部导航分开提供。",
+        "KPI 卡与图表共用一套语义色：蓝 = 电 / 纯电，橙 = 油 / 混动，紫 = 综合费用与占比，"
+        "绿 = App 参考，青 = 行驶耗电，灰 = 哨兵 / 中性。每张卡另带文字标签，不只依靠颜色区分。",
+    ]
+)
+
+TITLE_MAX_LEN = 40
+SUBTITLE_MAX_LEN = 60
+BODY_MAX_LEN = 6000
+
+PLACEHOLDERS = (
+    "month_start",
+    "month_end",
+    "month_count",
+    "detail_start",
+    "detail_end",
+)
+
+
+class NotesError(RuntimeError):
+    """口径说明相关的可预期错误。"""
+
+
+def _clean(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    return cleaned or None
+
+
+def read_notes(session: Session) -> dict:
+    """读取当前文案（未设置时返回默认值）。"""
+    return {
+        "title": settings_store.get(session, KEY_TITLE) or DEFAULT_TITLE,
+        "subtitle": settings_store.get(session, KEY_SUBTITLE) or DEFAULT_SUBTITLE,
+        "body": settings_store.get(session, KEY_BODY) or DEFAULT_BODY,
+        "default_title": DEFAULT_TITLE,
+        "default_subtitle": DEFAULT_SUBTITLE,
+        "default_body": DEFAULT_BODY,
+        "placeholders": list(PLACEHOLDERS),
+        "title_max_len": TITLE_MAX_LEN,
+        "subtitle_max_len": SUBTITLE_MAX_LEN,
+        "body_max_len": BODY_MAX_LEN,
+    }
+
+
+def update_notes(
+    session: Session,
+    *,
+    title: str | None = None,
+    subtitle: str | None = None,
+    body: str | None = None,
+) -> dict:
+    """更新文案；不传的字段保持原值。"""
+    if title is not None:
+        cleaned = _clean(title)
+        if not cleaned:
+            raise NotesError("板块标题不能为空")
+        if len(cleaned) > TITLE_MAX_LEN:
+            raise NotesError(f"板块标题最长 {TITLE_MAX_LEN} 个字符")
+        settings_store.set(session, KEY_TITLE, cleaned)
+
+    if subtitle is not None:
+        cleaned = _clean(subtitle) or ""
+        if len(cleaned) > SUBTITLE_MAX_LEN:
+            raise NotesError(f"副标题最长 {SUBTITLE_MAX_LEN} 个字符")
+        settings_store.set(session, KEY_SUBTITLE, cleaned)
+
+    if body is not None:
+        cleaned = _clean(body) or ""
+        if len(cleaned) > BODY_MAX_LEN:
+            raise NotesError(f"正文最长 {BODY_MAX_LEN} 个字符")
+        settings_store.set(session, KEY_BODY, cleaned)
+
+    session.flush()
+    return read_notes(session)
+
+
+def reset_notes(session: Session) -> dict:
+    """恢复默认文案。"""
+    settings_store.delete(session, KEY_TITLE)
+    settings_store.delete(session, KEY_SUBTITLE)
+    settings_store.delete(session, KEY_BODY)
+    session.flush()
+    return read_notes(session)

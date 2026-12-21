@@ -1,0 +1,56 @@
+# ---- 依赖与构建产物 ----
+.pydeps/
+node_modules/
+dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ---- 测试与临时 ----
+.pytest-work/
+.build-tmp/
+.build-tools/
+.pip-cache/
+.pip-tmp/
+.m2a/
+.m2ocr/
+.e2e/
+_scratch*/
+.edge-*/
+
+# ---- 部署打包产物 ----
+.deploy-src.tgz
+.deploy2-src.tgz
+.deploy-backups/
+
+# ---- 数据（本地库不提交；生产库在 NAS）----
+# ⚠ 必须写 `data/*` 而不是 `data/`：父目录一旦被排除，`!data/.gitkeep` 就无法再包含回来。
+data/*
+!data/.gitkeep
+
+# ---- 环境变量：含密码，绝不提交 ----
+.env
+.env.bak.*
+
+# ---- 编辑器 ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- 2026-12-03 发布前补充 ----
+
+# 前端构建产物：由 scripts/build_frontend.ps1（或 Dockerfile）生成，不进版本库。
+# 目录本身保留（.gitkeep），后端缺产物时会显示「前端未构建」提示页而不是报错。
+# 同样写 `static/*` 而不是逐个排除：父目录被整体排除时 `!` 例外不生效。
+backend/app/static/*
+!backend/app/static/.gitkeep
+
+# 部署与调试脚本：含 NAS 内网 IP 与凭据，不发布
+.nas/
+
+# 数据源监控目录：本地跑起来后照片会落进来（含个人充电 / 加油截图）
+datasource/
+
+# 内部项目记忆：含大量内部决策与用户原话，不发布
+docs/项目记忆-*.md

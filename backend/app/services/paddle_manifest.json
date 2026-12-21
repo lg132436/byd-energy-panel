@@ -1,0 +1,327 @@
+{
+  "_comment": "PaddleOCR 可选引擎的依赖清单（钉版本，跨平台通用）。由 .e2e/m3_gen_manifest_from_log.py 从实测解析结果生成。版本与 .m2ocr POC 实测 20/21 的环境一致；改这里之前先用真实加油机照片跑一遍验证。",
+  "python": "3.12",
+  "model_bytes": 139130880,
+  "packages": [
+    {
+      "package": "aiohappyeyeballs",
+      "version": "2.7.1",
+      "size": 15038
+    },
+    {
+      "package": "aiohttp",
+      "version": "3.14.5",
+      "size": 506141
+    },
+    {
+      "package": "aiosignal",
+      "version": "1.4.0",
+      "size": 7490
+    },
+    {
+      "package": "aistudio_sdk",
+      "version": "0.3.9",
+      "size": 67186
+    },
+    {
+      "package": "annotated_types",
+      "version": "0.8.0",
+      "size": 13427
+    },
+    {
+      "package": "anyio",
+      "version": "4.16.0",
+      "size": 134521
+    },
+    {
+      "package": "attrs",
+      "version": "26.1.0",
+      "size": 67548
+    },
+    {
+      "package": "bce_python_sdk",
+      "version": "0.9.79",
+      "size": 440268
+    },
+    {
+      "package": "certifi",
+      "version": "2026.10.23",
+      "size": 135082
+    },
+    {
+      "package": "cffi",
+      "version": "2.1.1",
+      "size": 185919
+    },
+    {
+      "package": "chardet",
+      "version": "7.7.0",
+      "size": 1308542
+    },
+    {
+      "package": "charset_normalizer",
+      "version": "3.5.2",
+      "size": 207486
+    },
+    {
+      "package": "click",
+      "version": "8.5.1",
+      "size": 126163
+    },
+    {
+      "package": "colorama",
+      "version": "0.4.6",
+      "size": 25335
+    },
+    {
+      "package": "colorlog",
+      "version": "6.12.0",
+      "size": 12239
+    },
+    {
+      "package": "crc32c",
+      "version": "2.9.post0",
+      "size": 65911
+    },
+    {
+      "package": "cryptography",
+      "version": "50.0.2",
+      "size": 3854095
+    },
+    {
+      "package": "filelock",
+      "version": "4.2.10",
+      "size": 218040
+    },
+    {
+      "package": "frozenlist",
+      "version": "1.8.0",
+      "size": 44591
+    },
+    {
+      "package": "fsspec",
+      "version": "2026.9.0",
+      "size": 221738
+    },
+    {
+      "package": "future",
+      "version": "1.0.0",
+      "size": 491326
+    },
+    {
+      "package": "h11",
+      "version": "0.16.0",
+      "size": 37515
+    },
+    {
+      "package": "hf_xet",
+      "version": "1.8.0",
+      "size": 3911559
+    },
+    {
+      "package": "httpcore",
+      "version": "1.0.9",
+      "size": 78784
+    },
+    {
+      "package": "httpcore2",
+      "version": "2.16.0",
+      "size": 85070
+    },
+    {
+      "package": "httpx",
+      "version": "0.28.1",
+      "size": 73517
+    },
+    {
+      "package": "httpx2",
+      "version": "2.16.0",
+      "size": 97880
+    },
+    {
+      "package": "huggingface_hub",
+      "version": "2.4.0",
+      "size": 857021
+    },
+    {
+      "package": "idna",
+      "version": "3.20",
+      "size": 69583
+    },
+    {
+      "package": "modelscope",
+      "version": "1.40.3",
+      "size": 6062711
+    },
+    {
+      "package": "modelscope_hub",
+      "version": "0.7.1",
+      "size": 304588
+    },
+    {
+      "package": "multidict",
+      "version": "7.2.1",
+      "size": 95372
+    },
+    {
+      "package": "networkx",
+      "version": "3.7",
+      "size": 2142205
+    },
+    {
+      "package": "numpy",
+      "version": "2.5.4",
+      "size": 12573091
+    },
+    {
+      "package": "opencv_contrib_python_headless",
+      "version": "5.0.0.93",
+      "size": 53654741
+    },
+    {
+      "package": "opt_einsum",
+      "version": "3.3.0",
+      "size": 65486
+    },
+    {
+      "package": "packaging",
+      "version": "26.3",
+      "size": 129956
+    },
+    {
+      "package": "paddleocr",
+      "version": "3.7.0",
+      "size": 146750
+    },
+    {
+      "package": "paddlepaddle",
+      "version": "3.3.1",
+      "size": 104794793
+    },
+    {
+      "package": "paddlex",
+      "version": "3.7.2",
+      "size": 2239708
+    },
+    {
+      "package": "pillow",
+      "version": "13.0.0",
+      "size": 7272166
+    },
+    {
+      "package": "prettytable",
+      "version": "3.18.0",
+      "size": 37357
+    },
+    {
+      "package": "propcache",
+      "version": "0.5.4",
+      "size": 46190
+    },
+    {
+      "package": "protobuf",
+      "version": "7.36.2",
+      "size": 456514
+    },
+    {
+      "package": "psutil",
+      "version": "7.2.2",
+      "size": 137737
+    },
+    {
+      "package": "py_cpuinfo",
+      "version": "9.0.0",
+      "size": 22335
+    },
+    {
+      "package": "pycparser",
+      "version": "3.12",
+      "size": 62600
+    },
+    {
+      "package": "pycryptodome",
+      "version": "4.5.0",
+      "size": 1731036
+    },
+    {
+      "package": "pydantic",
+      "version": "2.14.3",
+      "size": 494071
+    },
+    {
+      "package": "pydantic_core",
+      "version": "2.50.4",
+      "size": 2264064
+    },
+    {
+      "package": "pyyaml",
+      "version": "6.0.3",
+      "size": 154003
+    },
+    {
+      "package": "requests",
+      "version": "2.34.2",
+      "size": 73075
+    },
+    {
+      "package": "ruamel_yaml",
+      "version": "0.19.1",
+      "size": 118102
+    },
+    {
+      "package": "safetensors",
+      "version": "0.8.0",
+      "size": 360000
+    },
+    {
+      "package": "setuptools",
+      "version": "84.2.1",
+      "size": 876263
+    },
+    {
+      "package": "six",
+      "version": "1.17.0",
+      "size": 11050
+    },
+    {
+      "package": "tqdm",
+      "version": "4.70.1",
+      "size": 80199
+    },
+    {
+      "package": "truststore",
+      "version": "0.10.5",
+      "size": 19017
+    },
+    {
+      "package": "typing_extensions",
+      "version": "4.16.0",
+      "size": 45571
+    },
+    {
+      "package": "typing_inspection",
+      "version": "0.4.5",
+      "size": 14874
+    },
+    {
+      "package": "ujson",
+      "version": "6.1.0",
+      "size": 227514
+    },
+    {
+      "package": "urllib3",
+      "version": "2.8.0",
+      "size": 135717
+    },
+    {
+      "package": "wcwidth",
+      "version": "0.9.4",
+      "size": 597780
+    },
+    {
+      "package": "yarl",
+      "version": "1.25.1",
+      "size": 102593
+    }
+  ]
+}

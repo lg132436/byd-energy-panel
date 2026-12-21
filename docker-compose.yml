@@ -1,0 +1,71 @@
+# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.0）
+#
+# 普通安装：直接拉取 GHCR 镜像，无需源码和本地构建
+#   cp .env.example .env    # 填管理员密码与三个 WATCH_*_DIR
+#   docker compose pull
+#   docker compose up -d
+#
+# 升级：备份 ./data 后直接执行（无需改 tag）
+#   docker compose pull && docker compose up -d
+#
+# 访问：前台 http://<NAS-IP>:25678/ ，后台 http://<NAS-IP>:25678/admin
+# 首次启动请务必修改默认后台路径与管理员密码，公网访问请置于 TLS 反向代理之后。
+#
+# 维护者从源码构建（会叠加 docker-compose.build.yml）：
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
+#
+# 镜像：ghcr.io/lg132436/byd-energy-panel:latest （linux/amd64，随 main 最新构建更新）
+
+services:
+  # 服务名（compose 内部标识，也是日志前缀）
+  byd-energy-panel:
+    image: ghcr.io/lg132436/byd-energy-panel:latest
+    pull_policy: missing
+    container_name: byd-energy-panel
+    restart: unless-stopped
+
+    ports:
+      # 宿主端口:容器端口。容器内固定 8000，宿主端口由 .env 的 WEB_PORT 决定。
+      - "${WEB_PORT:-25678}:8000"
+
+    environment:
+      # 容器时区
+      TZ: ${TZ:-Asia/Shanghai}
+      # 公网部署由自有反向代理覆盖来源地址后开启（默认不信任请求头）。
+      BYD_ENV: ${BYD_ENV:-production}
+      BYD_TRUST_PROXY_HEADERS: ${BYD_TRUST_PROXY_HEADERS:-0}
+      # 数据根目录（容器内路径，与下面 volumes 的挂载点一致）
+      BYD_DATA_DIR: /data
+      # SQLite 数据库文件位置
+      BYD_DB_PATH: /data/byd-energy-panel.db
+      # 自动备份 / 应用日志 / 上传文件目录
+      BYD_BACKUP_DIR: /data/backups
+      BYD_LOG_DIR: /data/logs
+      BYD_UPLOAD_DIR: /data/uploads
+      # 管理员密码「初始种子」：仅当数据库里还没有密码时生效
+      BYD_ADMIN_PASSWORD: ${BYD_ADMIN_PASSWORD:-}
+      BYD_ADMIN_PATH: ${BYD_ADMIN_PATH:-admin}
+      # 更新检测：GitHub 仓库 owner/repo；公开仓库无需 token
+      BYD_UPDATE_REPO: ${BYD_UPDATE_REPO:-lg132436/byd-energy-panel}
+
+    volumes:
+      # 数据目录（库、备份、日志、上传文件都在这里，容器重建不丢）
+      - ./data:/data
+
+      # ---- 三个数据源目录（宿主路径由 .env 的 WATCH_*_DIR 指定）----
+      - "${WATCH_CHARGE_DIR}:/photos/charge:rw"
+      - "${WATCH_MONTHLY_DIR}:/photos/monthly:rw"
+      - "${WATCH_FUEL_DIR}:/photos/fuel:rw"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

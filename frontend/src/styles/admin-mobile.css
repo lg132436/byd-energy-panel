@@ -1,0 +1,394 @@
+/* ==========================================================================
+ * 后台手机版（<=767px）专用样式（2026-12-18）
+ *
+ * 设计口径对齐前台手机版：
+ *   - 后台表格页在手机上改卡片（只在 AdminApp 判定 isMobile 时渲染卡片模板）
+ *   - 通用变量/筛选/按钮/分页复用 styles/mobile.css 的 .m-* 类
+ *   - PC 表格与逻辑源码不改
+ * ========================================================================== */
+
+.admin-mobile.mobile-shell {
+  min-height: 0;
+  padding-bottom: 0;
+  background: transparent;
+}
+
+.admin-mobile *,
+.admin-mobile *::before,
+.admin-mobile *::after {
+  box-sizing: border-box;
+}
+
+/* 后台顶栏在手机上更紧凑一点，留空间给内容 */
+.admin-shell.is-mobile .admin-top {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.admin-shell.is-mobile .admin-body {
+  padding: 10px 8px 28px;
+}
+
+.admin-m-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.admin-m-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.admin-m-head p {
+  margin: 3px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.admin-m-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.admin-m-head-actions .m-btn {
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+
+/* 统计小块（通知 / OCR / 月报等页面复用） */
+.admin-m-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.admin-m-stat {
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  min-width: 0;
+}
+.admin-m-stat .k {
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-m-stat .v {
+  color: var(--text);
+  margin-top: 2px;
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.admin-m-stat.warning .v { color: var(--m-hev, #f0a44a); }
+.admin-m-stat.danger .v { color: #f87171; }
+.admin-m-stat.success .v { color: var(--m-app, #4ade80); }
+.admin-m-stat.info .v { color: var(--m-primary, #38bdf8); }
+
+/* 通用卡片：主要复用 .m-rec；这里补后台专有部分 */
+.admin-m-card {
+  cursor: default;
+}
+.admin-m-card .m-rec-h {
+  gap: 8px;
+}
+.admin-m-card .m-rec-date {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.admin-m-card .admin-m-title {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.admin-m-card .admin-m-sub {
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.admin-m-card .admin-m-msg {
+  margin: 7px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-m-card .admin-m-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  color: var(--dim);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.admin-m-card .admin-m-meta b {
+  color: var(--sub);
+  font-weight: 600;
+}
+.admin-m-card .admin-m-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--sub);
+  background: var(--card2);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.admin-m-card .admin-m-tag.warning { color: #f0a44a; border-color: rgba(240, 164, 74, 0.45); }
+.admin-m-card .admin-m-tag.danger { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
+.admin-m-card .admin-m-tag.success { color: #4ade80; border-color: rgba(74, 222, 128, 0.45); }
+.admin-m-card .admin-m-tag.info { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); }
+.admin-m-card .admin-m-tag.muted { color: var(--dim); }
+
+/* 卡片头部右侧金额/状态 */
+.admin-m-card .admin-m-aside {
+  flex: 0 0 auto;
+  text-align: right;
+}
+.admin-m-card .admin-m-aside .v {
+  color: var(--m-total, #a78bfa);
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.admin-m-card .admin-m-aside .v.hev { color: var(--m-hev, #f0a44a); }
+.admin-m-card .admin-m-aside .u { color: var(--dim); font-size: 11px; margin-top: 2px; }
+
+/* 卡片里的键值网格 */
+.admin-m-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.admin-m-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-m-grid > div { min-width: 0; }
+.admin-m-grid .k { color: var(--dim); font-size: 11px; line-height: 1.4; }
+.admin-m-grid .v {
+  color: var(--text);
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.admin-m-grid .v.wrap { white-space: normal; overflow-wrap: anywhere; }
+.admin-m-grid .v.ev { color: var(--m-ev, #38bdf8); }
+.admin-m-grid .v.hev { color: var(--m-hev, #f0a44a); }
+.admin-m-grid .v.total { color: var(--m-total, #a78bfa); }
+
+/* 操作按钮列 */
+.admin-m-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.admin-m-actions .m-btn {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.admin-m-actions .m-btn.danger {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+.admin-m-actions .m-btn.primary {
+  background: var(--m-primary, #38bdf8);
+  border-color: var(--m-primary, #38bdf8);
+  color: #08151f;
+  font-weight: 600;
+}
+
+.admin-m-filter {
+  margin-bottom: 9px;
+}
+.admin-m-filter .m-frow .m-btn { flex: 1 1 0; }
+
+.admin-m-empty {
+  margin: 0 0 12px;
+  padding: 26px 8px;
+  color: var(--dim);
+  font-size: 13px;
+  text-align: center;
+}
+
+.admin-m-note {
+  margin: 8px 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.admin-m-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--m-primary, #38bdf8);
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-m-pager-note {
+  margin: 3px 0 8px;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* 表单里的小提示 / 空态 */
+.admin-m-hint {
+  margin: 0 0 8px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 所有手机端 Element Plus 弹窗：宽度适配，不超视口；弹窗内部滚动 */
+@media (max-width: 767px) {
+  .el-overlay-dialog {
+    padding: 0 !important;
+  }
+  .el-dialog {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+    border-radius: 12px !important;
+  }
+  .el-dialog__header {
+    padding: 12px 14px 8px !important;
+    margin-right: 0 !important;
+  }
+  .el-dialog__headerbtn {
+    top: 8px !important;
+    right: 8px !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .el-dialog__title {
+    font-size: 15px !important;
+    line-height: 1.45 !important;
+  }
+  .el-dialog__body {
+    max-height: calc(100dvh - 132px);
+    overflow-y: auto;
+    padding: 8px 12px !important;
+  }
+  .el-dialog__footer {
+    padding: 8px 12px 12px !important;
+  }
+  .el-message-box {
+    width: calc(100vw - 32px) !important;
+    max-width: 340px;
+  }
+  .el-descriptions__body .el-descriptions__table {
+    table-layout: fixed;
+  }
+  .el-descriptions__label.el-descriptions__cell {
+    width: 84px !important;
+    font-size: 12px !important;
+  }
+  .el-descriptions__content.el-descriptions__cell {
+    font-size: 12.5px !important;
+    word-break: break-word;
+  }
+  .el-form-item__label {
+    font-size: 12px;
+  }
+
+  /* OCR 异常管理「人工审核」大弹窗：三栏在手机竖排，一屏内可滚动 */
+  .review-dialog .split3 {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: auto !important;
+    min-height: 0;
+  }
+  .review-dialog .col-img3,
+  .review-dialog .col-mid,
+  .review-dialog .col-right {
+    width: 100%;
+    flex: 0 0 auto;
+    display: block;
+    height: auto;
+  }
+  .review-dialog .img-area {
+    max-height: 38vh;
+  }
+  .review-dialog .imgwrap {
+    min-height: 150px;
+    max-height: 38vh;
+  }
+  .review-dialog .form-scroll,
+  .review-dialog .exist-scroll {
+    flex: none;
+    overflow: visible;
+    max-height: none;
+    padding-right: 0;
+  }
+  .review-dialog .form-box,
+  .review-dialog .exist-box {
+    margin-bottom: 0;
+  }
+  .review-dialog .box-b {
+    padding: 8px 10px;
+  }
+  .review-dialog .btnrow {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .review-dialog .btnrow .el-button {
+    margin-left: 0;
+    flex: 1 1 auto;
+    min-width: 90px;
+  }
+  .review-dialog .btnrow .grow {
+    display: none;
+  }
+  .review-dialog .align-row,
+  .review-dialog .exist-row {
+    height: auto;
+    min-height: 50px;
+    overflow: visible;
+  }
+  .review-dialog .form-col {
+    gap: 0;
+  }
+  .review-dialog .note-row {
+    margin-top: 8px;
+  }
+}

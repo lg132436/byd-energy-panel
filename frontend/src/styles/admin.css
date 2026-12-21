@@ -1,0 +1,959 @@
+/**
+ * 管理后台专用布局。与前台样式隔离，只复用 global.css 的色板与面板样式。
+ */
+
+.admin-shell {
+  display: flex;
+  /* 全屏高度。历史写法 calc(100vh / var(--ui-zoom)) 是为抵消 body zoom；
+     现在 zoom 已移除（--ui-zoom 固定 1），等价于 100vh，保留变量以便将来调整。 */
+  min-height: calc(100vh / var(--ui-zoom, 1));
+  background: var(--bg);
+}
+
+/* ---------------- 侧边栏 ---------------- */
+
+.admin-side {
+  width: 216px;
+  flex: 0 0 216px;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: calc(100vh / var(--ui-zoom, 1));
+}
+
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+/**
+ * 侧边栏品牌图标。
+ *
+ * ⚠⚠ 2026-12-13（用户）四点反馈：
+ *   「上传了透明背景的 PNG，side-logo 原来的蓝色背景还在。把它去掉。」
+ *   「预设的 闪电 图标，side-logo 是黄色闪电，网页图标是白色的，我要网页图标那样的。」
+ *   「图标方式 不显示的时候 连那个蓝色背景也不要 只显示文字」
+ *
+ * 原来 `background: var(--brand-gradient)` 无条件生效，带来三个问题：
+ *   ① 上传透明 PNG → 透出下面的蓝色渐变（应该是透明的）
+ *   ② 预设 emoji 闪电 → emoji 自带黄色，`color: #fff` 对 emoji 无效
+ *   ③ 无图标时 → 蓝色方块仍在，应该什么都不显示
+ *
+ * 现在改成：背景默认**透明**，只有「文字图标」时才给蓝底；
+ * 预设闪电改用 **SVG 白色**（与 favicon 同一个路径）。
+ */
+.side-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  /* ⚠ 默认无背景：透明 PNG 不被蓝底污染；
+     「无图标」模式也不会出现孤零零的蓝块。 */
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+/* 文字图标（如「车」字）：给蓝底，否则白字看不见 */
+.side-logo.is-text {
+  background: var(--brand-gradient);
+}
+
+.side-logo img {
+  width: 100%;
+  height: 100%;
+  /* ⚠ 从 cover 改为 contain：
+     cover 会裁掉非正方图的边角，透明 PNG 往往是带留白的 logo。 */
+  object-fit: contain;
+}
+
+/**
+ * 预设闪电的 SVG。
+ *
+ * ⚠ 2026-12-13（用户）：「预设闪电 和 favicon 一样 蓝底 + 白闪电」
+ *
+ * SVG 自带 `<rect rx="8" fill="#1d4ed8">` 蓝底，
+ * 所以它要**铺满** 32×32 容器，与上传图片的占位一致；
+ * 若缩到 18px，蓝底只会是中间一小块，看起来像没填满。
+ */
+.side-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.side-brand-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.side-brand-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.side-brand-sub {
+  font-size: 11px;
+  color: var(--dim);
+  letter-spacing: 0.4px;
+}
+
+.side-nav {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  color: var(--sub);
+  font-size: 13px;
+  /* 用户 2026-11-18：后台 nav 字重统一 600（与前台 nav 一致）。
+     原来只有 .active 是 600，未选中是常规字重 → 切换时像在"跳字"。
+     现在选中/未选中同字重，靠颜色 + 底色区分。 */
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+
+.side-item:hover {
+  background: var(--card2);
+  color: var(--accent);
+}
+
+.side-item.active {
+  background: var(--nav-active-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.side-item .el-icon {
+  font-size: 16px;
+}
+
+.side-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ⚠ 2026-12-12（用户）：「返回前台」已移入 .side-nav 末尾，
+   但要「总在最下」—— 所以用 margin-top:auto 把它顶到底部。
+   nav 不再滚动（overflow 交给内部），否则返回按钮会被滚走。 */
+.side-nav {
+  overflow: hidden;
+}
+
+.side-item-back {
+  margin-top: auto;
+  color: var(--dim);
+}
+
+.side-item-back:hover {
+  background: var(--card2);
+  color: var(--accent);
+}
+
+/* 菜单区可滚动（项目多时），但不包含返回按钮 */
+.side-nav > .side-item:not(.side-item-back) {
+  flex: 0 0 auto;
+}
+
+.side-foot {
+  padding: 10px 10px 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 折叠开关（用户 2026-12-12）：占据原「返回前台」的位置 */
+.side-collapse {
+  width: 100%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.side-collapse:hover {
+  background: var(--card2);
+  color: var(--accent);
+}
+
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.side-link:hover {
+  background: var(--card2);
+  color: var(--accent);
+}
+
+/* ---------------- 主区 ---------------- */
+
+.admin-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.top-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.top-tag {
+  font-size: 11px;
+  color: var(--dim);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 6px;
+  line-height: 18px;
+}
+
+.top-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card2);
+  color: var(--sub);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.admin-body {
+  padding: 18px 20px 40px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---------------- 登录页 ---------------- */
+
+.admin-login-wrap {
+  min-height: calc(100vh / var(--ui-zoom, 1));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.admin-login-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 30px 28px 26px;
+}
+
+/**
+ * 登录页品牌图标。
+ *
+ * ⚠⚠ 2026-12-14（用户）：「我选的腾势图标 刚才发现
+ *   后台登陆页的 login-logo 还是有蓝色背景。」
+ *
+ *   与 side-logo / preview-icon 之前修过的问题一模一样：
+ *   原来 `background: var(--brand-gradient)` 无条件生效，
+ *   透明 PNG 就透出蓝底。
+ *
+ *   现在：默认透明，只有字符/emoji 图标才加蓝底（`.is-text`）。
+ */
+.login-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  overflow: hidden;
+  /* ⚠ 间距由 .login-brand 的 gap 管，这里不再留 margin */
+  flex: 0 0 auto;
+}
+
+/* 字符 / emoji 图标：给蓝底，否则白字看不见 */
+.login-logo.is-text {
+  background: var(--brand-gradient);
+}
+
+.login-logo img {
+  width: 100%;
+  height: 100%;
+  /* contain 而不是 cover：不裁掉 logo 边角 */
+  object-fit: contain;
+}
+
+.login-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/**
+ * 登录页顶部：图标 + 页面标题同一行。
+ *
+ * ⚠ 2026-12-14（用户）：「在登陆页图标右边加入页面标题的文字」
+ *
+ * 为何用 flex 而不是 inline-block：
+ *   图标可能不存在（图标方式 = 不显示），
+ *   flex 能让文字自然占满剩余宽度，不留空陷。
+ */
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.login-brand-text {
+  min-width: 0; /* 防止长标题撑破容器 */
+}
+
+/**
+ * 标题与副标题的字号。
+ *
+ * ⚠ 2026-12-14（用户）：「再大一点，2 行加一起和左边图标高度一样」
+ *
+ * 图标 46px（`.login-logo`），所以两行文字的总高要对齐到 46px：
+ *     标题  22px × line-height 1.25 = 27.5px
+ *     副标题 13px × line-height 1.2  = 15.6px
+ *     间距  3px
+ *     ───────────────────────────────
+ *     合计     46.1px  ✓ 与图标高度一致
+ *
+ * ⚠ 为什么要把 line-height 写死而不用 1.3/1.7 这种宽松值：
+ *   宽松的行高会让两行总高超过 46px，与图标对不齐。
+ */
+.login-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  /* 标题最长 24 字（后端限制），超出省略号避免换行难看 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 标题下面的小标签：告知这是后台而非前台 */
+.login-brand-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--dim);
+  letter-spacing: 0.3px;
+}
+
+.login-sub {
+  margin: 0 0 20px;
+  font-size: 12.5px;
+  color: var(--dim);
+  line-height: 1.7;
+}
+
+.login-error {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: #ef4444;
+}
+
+.login-foot {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--dim);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ---------------- 概览卡片 ---------------- */
+
+.admin-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/**
+ * 后台统计卡片。
+ *
+ * ⚠ 2026-12-14（用户）：「把后台通知的 admin-stat-grid 卡片
+ *   加上前台 stat-row 那样的颜色。」
+ *
+ * 前台卡片（`NotificationsView .stat`）的特征是：
+ *   左侧一条 4px 彩色竖条，颜色由 `--tone` 变量决定，
+ *   不同语义用不同颜色（warning 黄 / info 绿 / success / neutral）。
+ *
+ * 后台卡片原来只有灰边框，没有这条彩色竖条。
+ * 现在补上，并与前台用同一套 tone 变量名。
+ */
+.admin-stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tone, var(--c-sentry));
+  border-radius: 11px;
+  padding: 13px 15px;
+  box-shadow: var(--shadow);
+}
+
+/* 语义色：与前台 stat-row 完全一致 */
+.admin-stat[data-tone="warning"] {
+  --tone: var(--c-hev);
+}
+
+.admin-stat[data-tone="info"] {
+  --tone: var(--c-ev);
+}
+
+.admin-stat[data-tone="success"] {
+  --tone: var(--c-app);
+}
+
+.admin-stat[data-tone="gray"] {
+  --tone: var(--c-sentry);
+}
+
+.admin-stat[data-tone="neutral"] {
+  --tone: var(--c-total);
+}
+
+.admin-stat-k {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.admin-stat-v {
+  font-size: 23px;
+  font-weight: 600;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-stat-hint {
+  font-size: 11.5px;
+  color: var(--dim);
+  margin-top: 2px;
+  /* 数据库路径可能很长：折行并最多显示两行，避免撑破卡片 */
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------------- 通用 ---------------- */
+
+/* 旧版后台的筛选行（通知与异常、数据管理页仍用）；
+   充电/加油/月综合三个明细页已改用 TablePager 的 #left 插槽，与前台一致 */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.filter-row .el-input,
+.filter-row .el-select {
+  width: 160px;
+}
+
+/*
+ * 明细页塞进 TablePager #left 插槽的筛选控件。
+ *
+ * ⚠ 2026-11-14 修正：**不要在这里强制高度**。
+ *   曾写成 min-height/height: 30px，结果后台输入框 30px、前台 24px（Element small 默认值），
+ *   用户两次反馈「和前台不一致」。要跟前台完全一致，就必须让 el-* 用它们自己的默认尺寸。
+ *   这里只统一字号，不碰尺寸。
+ *
+ * ⚠ 本文件是全局样式，**不能用 :deep()**（那是 scoped CSS 的语法，
+ *   写在全局样式里会让整条规则失效——已踩过一次）。
+ */
+.table-topbar .left .el-input__inner,
+.table-topbar .left .el-select__placeholder,
+.table-topbar .left .el-select__selected-item,
+.table-topbar .left .el-range-input {
+  font-size: 13px;
+}
+
+/* 后台表格字号固定（不受前台字号缩放影响），与前台默认字号一致 */
+.admin-body .el-table .cell {
+  font-size: 13px;
+}
+
+.admin-body .el-table th.el-table__cell .cell {
+  font-size: 12px;
+}
+
+.actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.cell-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.admin-empty {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* 通知里「充电订单 #110」这类跳转链接 */
+.record-link {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.record-link:hover {
+  text-decoration: underline;
+}
+
+/* 通知列表里可点击的标题：点一下弹详情，所以要有"可点"的视觉提示 */
+.title-link {
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.title-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+code {
+  background: var(--card2);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* ================================================================
+ * 图片查看器（el-image-viewer）统一改造
+ *
+ * 用户 2026-11-14 提出的三条：
+ *   1. 工具栏从「底部横排」改成「屏幕左侧竖排」，不要遮挡图片；
+ *   2. 工具栏按钮在白色背景下看不清 —— 默认配色是
+ *      border-color:#fff + 背景 var(--el-text-color-regular)，
+ *      深色主题下该变量是浅灰 #CFD3DC、图标却是白色，等于白字浅底；
+ *      这里改成「深色半透明底 + 白色图标 + 明显描边」，深浅背景都清楚；
+ *   3. 点图片外任意位置关闭弹窗 —— 这一条靠 el-image 的
+ *      hide-on-click-modal（组件属性）实现，CSS 不参与。
+ *
+ * 注意：查看器是 teleport 到 body 的，scoped 样式管不到，必须写全局样式。
+ * ================================================================ */
+
+/* ---- 工具栏：竖排贴屏幕左侧，垂直居中 ---- */
+.el-image-viewer__actions {
+  left: 24px;
+  /* 覆盖默认的 left:50% + translate(-50%)，否则左侧定位会被水平偏移抵消 */
+  transform: translateY(-50%);
+  top: 50%;
+  bottom: auto;
+  height: auto;
+  width: 54px;
+  padding: 12px 0;
+  border-radius: 27px;
+  /* ⚠ 默认 .el-image-viewer__btn 带 opacity:.8，会把白图标压成 #E6E6E6、
+   *   底色也被冲淡，实测对比度只有 4.28:1（不到 WCAG AA 的 4.5）。
+   *   这里必须显式置 1，白图标才是真正的纯白。 */
+  opacity: 1;
+  /* 深色近黑半透明底：白图标叠上去实测对比度 8.6:1，
+   * 过 WCAG AA（≥4.5），白底照片 / 深色截图两种背景下都看得清 */
+  background: rgba(17, 20, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(6px);
+}
+
+.el-image-viewer__actions__inner {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  font-size: 22px;
+  color: #fff;
+}
+
+/* 默认的分隔线是横向的，竖排后要转成横向短线，并去掉横排残留的负边距 */
+.el-image-viewer__actions__divider {
+  margin: 0;
+  width: 22px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* 工具栏里的每个图标：给足点击热区，白色图标 + 悬停高亮 */
+.el-image-viewer__actions__inner .el-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 图标本身再加一层描边阴影，压在花图上也能分出轮廓 */
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+  transition: background 0.15s, color 0.15s;
+}
+
+.el-image-viewer__actions__inner .el-icon:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+/* ---- 关闭按钮 / 左右翻页：同一套深底白字，避免浅色主题下白底白字 ---- */
+.el-image-viewer__close,
+.el-image-viewer__prev,
+.el-image-viewer__next {
+  background: rgba(17, 20, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  opacity: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+.el-image-viewer__close:hover,
+.el-image-viewer__prev:hover,
+.el-image-viewer__next:hover {
+  background: rgba(38, 44, 56, 0.95);
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* 进度提示（1 / N）同样改成深底白字 */
+.el-image-viewer__progress {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(17, 20, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  font-size: 13px;
+}
+
+/* ================================================================
+ * 滚轮缩放只在图片范围内生效（用户 2026-11-28）
+ *
+ * 问题：Element Plus 把 wheel 监听绑在 `.el-image-viewer__wrapper`
+ *       （整个全屏遮罩）上，所以在黑边、工具栏、甚至空白处滚鼠标
+ *       都会缩放图片 —— 用户只是想滚动页面看看别处，图却被放大了。
+ *
+ * 源码依据（element-plus/es/components/image-viewer）：
+ *      useEventListener(wrapper, "wheel", mousewheelHandler)
+ *      wrapper = <div class="el-image-viewer__wrapper">   ← 整屏
+ *
+ * 做法：不重新实现缩放（那会与组件的 scale/translate 状态打架），
+ *       而是在**捕获阶段**拦掉「鼠标不在图片上」的 wheel 事件：
+ *         · 捕获阶段先于组件的冒泡监听执行
+ *         · 不在图片上 → stopPropagation，事件到不了组件
+ *         · 在图片上   → 放行，组件照常缩放
+ *
+ * 为什么用 JS 而不是 CSS：
+ *   pointer-events: none 会让点击关闭、拖拽平移一起失效；
+ *   CSS 也没有「祖先收到事件但子元素才生效」这种能力。
+ *
+ * 实现见 utils/imageViewerWheel.js，在 main.js 里全局安装一次。
+ * ================================================================ */
+
+/* 视觉提示：图片范围内才可缩放，鼠标样式给出暗示 */
+.el-image-viewer__img {
+  cursor: zoom-in;
+}
+
+.el-image-viewer__img:active {
+  cursor: zoom-out;
+}
+
+/* 窄屏（手机）：工具栏仍竖排左侧，但收紧尺寸，避免占掉太多宽度 */
+@media (max-width: 900px) {
+  .el-image-viewer__actions {
+    left: 10px;
+    width: 46px;
+    padding: 10px 0;
+  }
+
+  .el-image-viewer__actions__inner {
+    gap: 10px;
+    font-size: 19px;
+  }
+
+  .el-image-viewer__actions__inner .el-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .el-image-viewer__close {
+    top: 14px;
+    right: 14px;
+  }
+}
+
+/* ---------------- 折叠态：只显示图标（用户 2026-12-12） ---------------- */
+
+/*
+  用户原话：「把现在的← 返回前台位置改为 缩小整个左侧导航为只显示图标」
+
+  216px → 64px。文字隐藏（保留在 DOM 里供读屏），
+  图标居中，角标变小红点。
+*/
+.admin-shell.collapsed .admin-side {
+  width: 64px;
+  flex: 0 0 64px;
+}
+
+.admin-shell.collapsed .side-brand {
+  justify-content: center;
+  padding: 18px 8px 14px;
+}
+
+/* 品牌文字在折叠时隐藏 */
+.admin-shell.collapsed .side-brand-text {
+  display: none;
+}
+
+.admin-shell.collapsed .side-nav {
+  padding: 12px 8px;
+}
+
+.admin-shell.collapsed .side-item {
+  justify-content: center;
+  padding: 10px 0;
+  position: relative;
+}
+
+/* 文字隐藏：用 width:0 + overflow 而不是 display:none，
+   读屏仍能读到菜单名（无障碍） */
+.admin-shell.collapsed .side-item-label {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 角标在折叠态变成右上角小红点 */
+.admin-shell.collapsed .side-badge.dot {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+  margin-left: 0;
+  box-shadow: 0 0 0 2px var(--card);
+}
+
+.admin-shell.collapsed .side-foot {
+  padding: 10px 8px 14px;
+}
+
+.admin-shell.collapsed .side-collapse {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+/* 折叠时「返回前台」也只显示图标 */
+.admin-shell.collapsed .side-item-back {
+  justify-content: center;
+}
+
+/* 窄屏不支持折叠（已变顶部横向导航） */
+@media (max-width: 900px) {
+  .admin-shell.collapsed .admin-side {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  .admin-shell.collapsed .side-item-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .admin-shell.collapsed .side-brand-text {
+    display: block;
+  }
+
+  .admin-shell.collapsed .side-badge.dot {
+    position: static;
+    min-width: 18px;
+    width: auto;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    font-size: 11px;
+    margin-left: auto;
+    box-shadow: none;
+  }
+
+  .side-collapse {
+    display: none;
+  }
+}
+
+/* ---------------- 窄屏：侧边栏变成顶部横向导航 ---------------- */
+
+@media (max-width: 900px) {
+  .admin-shell {
+    flex-direction: column;
+  }
+
+  .admin-side {
+    width: 100%;
+    flex: 0 0 auto;
+    height: auto;
+    position: static;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .side-brand {
+    padding: 12px 14px 10px;
+  }
+
+  .side-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 4px;
+    padding: 8px 10px 10px;
+  }
+
+  .side-item {
+    white-space: nowrap;
+    padding: 7px 10px;
+  }
+
+  .side-foot {
+    flex-direction: row;
+    padding: 0 10px 10px;
+    border-top: none;
+  }
+
+  .admin-body {
+    padding: 14px 12px 36px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 表格操作列的图标按钮（2026-12-14）
+ *
+ * ⚠ 为什么要放到全局：
+ *   这些样式原本写在 `AdminCharging.vue` 的 `<style scoped>` 里，
+ *   scoped 会加数据属性选择器 → **其他页面用不到**。
+ *   现在加油 / 月报也改成图标按钮，必须共用一套。
+ *
+ * 三个图标并排不挤：收紧 padding、gap 用 4px、图标 15px。
+ * --------------------------------------------------------------------------- */
+.cell-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.cell-actions .act-icon {
+  padding: 2px 4px;
+  margin: 0;
+  min-width: 0;
+}
+
+.cell-actions .act-icon .el-icon {
+  font-size: 15px;
+}

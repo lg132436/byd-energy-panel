@@ -1,0 +1,14 @@
+# 维护者/开发用叠加文件：在官方 GHCR 编排上增加本地源码构建，普通安装不需要它。
+#
+# 用法（在仓库根目录）：
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
+# 或仅构建：
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel build
+#
+# 构建出的本地镜像沿用 byd-energy-panel:2.0，不覆盖远程 GHCR 标签。
+services:
+  byd-energy-panel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: byd-energy-panel:2.0

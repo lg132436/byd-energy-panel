@@ -1,0 +1,283 @@
+# BYD车辆能耗与费用面板
+
+BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台只读看板 + 独立管理后台**，自托管于 Docker。
+手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.0**，官方镜像：
+
+```
+ghcr.io/lg132436/byd-energy-panel:latest
+```
+
+## 界面预览
+
+> 截图使用独立合成演示数据，不含真实业务记录。
+
+**前台 PC · 统计总览（深色）**
+
+![前台 PC 统计总览（深色）](docs/screenshots/01-front-pc-dark.png)
+
+| 前台手机 · 统计总览（浅色） | 手机 · 充电明细（浅色） |
+|:---:|:---:|
+| ![前台手机统计总览（浅色）](docs/screenshots/02-front-mobile-light.png) | ![手机充电明细（浅色）](docs/screenshots/03-mobile-charging-light.png) |
+
+**后台 PC · 充电数据管理（深色）**
+
+![后台 PC 充电数据管理（深色）](docs/screenshots/04-admin-pc-dark.png)
+
+---
+
+## 一、Docker Compose 安装
+
+只需要 Docker 与 Docker Compose v2，**不需要上传源码或本地构建**。
+在 NAS / Linux 主机上新建一个目录（例如 `byd-energy-panel`），准备以下两个文件。
+
+### 1. `docker-compose.yml`
+
+```yaml
+# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.0）
+#
+# 普通安装：直接拉取 GHCR 镜像，无需源码和本地构建
+#   cp .env.example .env    # 填管理员密码与三个 WATCH_*_DIR
+#   docker compose pull
+#   docker compose up -d
+#
+# 升级：备份 ./data 后直接执行（无需改 tag）
+#   docker compose pull && docker compose up -d
+#
+# 访问：前台 http://<NAS-IP>:25678/ ，后台 http://<NAS-IP>:25678/admin
+# 首次启动请务必修改默认后台路径与管理员密码，公网访问请置于 TLS 反向代理之后。
+#
+# 维护者从源码构建（会叠加 docker-compose.build.yml）：
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
+#
+# 镜像：ghcr.io/lg132436/byd-energy-panel:latest （linux/amd64，随 main 最新构建更新）
+
+services:
+  # 服务名（compose 内部标识，也是日志前缀）
+  byd-energy-panel:
+    image: ghcr.io/lg132436/byd-energy-panel:latest
+    pull_policy: missing
+    container_name: byd-energy-panel
+    restart: unless-stopped
+
+    ports:
+      # 宿主端口:容器端口。容器内固定 8000，宿主端口由 .env 的 WEB_PORT 决定。
+      - "${WEB_PORT:-25678}:8000"
+
+    environment:
+      # 容器时区
+      TZ: ${TZ:-Asia/Shanghai}
+      # 公网部署由自有反向代理覆盖来源地址后开启（默认不信任请求头）。
+      BYD_ENV: ${BYD_ENV:-production}
+      BYD_TRUST_PROXY_HEADERS: ${BYD_TRUST_PROXY_HEADERS:-0}
+      # 数据根目录（容器内路径，与下面 volumes 的挂载点一致）
+      BYD_DATA_DIR: /data
+      # SQLite 数据库文件位置
+      BYD_DB_PATH: /data/byd-energy-panel.db
+      # 自动备份 / 应用日志 / 上传文件目录
+      BYD_BACKUP_DIR: /data/backups
+      BYD_LOG_DIR: /data/logs
+      BYD_UPLOAD_DIR: /data/uploads
+      # 管理员密码「初始种子」：仅当数据库里还没有密码时生效
+      BYD_ADMIN_PASSWORD: ${BYD_ADMIN_PASSWORD:-}
+      BYD_ADMIN_PATH: ${BYD_ADMIN_PATH:-admin}
+      # 更新检测：GitHub 仓库 owner/repo；公开仓库无需 token
+      BYD_UPDATE_REPO: ${BYD_UPDATE_REPO:-lg132436/byd-energy-panel}
+
+    volumes:
+      # 数据目录（库、备份、日志、上传文件都在这里，容器重建不丢）
+      - ./data:/data
+
+      # ---- 三个数据源目录（宿主路径由 .env 的 WATCH_*_DIR 指定）----
+      - "${WATCH_CHARGE_DIR}:/photos/charge:rw"
+      - "${WATCH_MONTHLY_DIR}:/photos/monthly:rw"
+      - "${WATCH_FUEL_DIR}:/photos/fuel:rw"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+```
+
+### 2. `.env`
+
+```dotenv
+# 复制为 .env 后按需修改（docker compose 会自动读取同目录的 .env）
+
+# Web 访问端口（宿主侧）。默认 25678，可按需修改。
+WEB_PORT=25678
+
+# 时区
+TZ=Asia/Shanghai
+
+# 管理员密码（首次初始化种子）。
+# 只在数据库里还没有密码时生效：容器首次启动会把它转成 PBKDF2 哈希存进数据库，
+# 之后请在后台「系统设置 → 管理员安全设置」里改密码；改这个变量不会覆盖已保存的密码。
+# 数据库和环境变量都没有密码时，后台入口对所有人关闭（不会无密码可进）。
+BYD_ADMIN_PASSWORD=
+BYD_TRUST_PROXY_HEADERS=0
+
+# 后台入口的初始路径（默认 admin → http://<host>:<port>/admin）。
+# 部署后可在后台「系统设置 → 后台访问设置」里改，改完立即生效；
+# 那时的权威值在数据库里，这个变量只作为"数据库没有设置时"的兜底。
+BYD_ADMIN_PATH=admin
+
+# 更新检测：GitHub 仓库 owner/repo；系统设置「检查更新」读取最新正式 Release。
+BYD_UPDATE_REPO=lg132436/byd-energy-panel
+
+# ---------------------------------------------------------------------------
+# 三个数据源目录（手机截图 / 加油机照片 / APP 月报所在的 NAS 宿主目录）
+# ---------------------------------------------------------------------------
+#
+# ⚠ 这三项必须填（没有默认值）。漏填时 `docker compose up` 会报 invalid spec / empty section，
+#   看到这类错误先检查这里是否配置了真实存在的宿主目录。
+#
+# 填的是 NAS / Linux 上的宿主路径，会挂载到容器内对应目录：
+#       宿主 ${WATCH_CHARGE_DIR}   → 容器 /photos/charge
+#       宿主 ${WATCH_MONTHLY_DIR}  → 容器 /photos/monthly
+#       宿主 ${WATCH_FUEL_DIR}     → 容器 /photos/fuel
+#
+# 容器内那三个路径由程序内置（与挂载点必然一致），**不需要在 compose 里另配**。
+# 后台「系统设置 → 数据源目录监控」里显示的也是容器内路径，不是这里的宿主路径。
+#
+# 下面只是示例路径，请改成你自己的真实目录（建议目录已存在且有读写权限）：
+WATCH_CHARGE_DIR=/volume1/photos/byd-energy/charge
+WATCH_MONTHLY_DIR=/volume1/photos/byd-energy/monthly
+WATCH_FUEL_DIR=/volume1/photos/byd-energy/fuel
+```
+
+至少填写 `BYD_ADMIN_PASSWORD` 与三个 `WATCH_*_DIR`（改成自己的真实目录）。
+`WEB_PORT` 默认 `25678`，可按需修改；内网自用可直接访问 `http://<主机>:25678/`。
+公网访问请配置 TLS 反向代理，不要把数据库端口或 NAS 管理端口直接公开。
+
+### 3. 启动
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+- 前台：`http://<主机>:25678/`
+- 后台：`http://<主机>:25678/admin`（初始路径由 `BYD_ADMIN_PATH` 决定）
+- 首次启动后请在后台「系统设置」修改管理员密码与后台路径。
+- 官方镜像发布 `linux/amd64`。`:latest` 与 `:2.0` 随 `main` 最新构建滚动更新，日常拉取无需改 tag；需要固定到某个构建时可用 `:sha-<commit>`。
+
+### 4. 更新
+
+升级前先备份 `./data` 或后台「数据管理」里的数据库备份；然后直接拉取最新镜像（不需要改 tag）：
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+数据目录 `./data` 会保留。更新检测可在后台「系统设置 → 版本与更新」点「检查更新」查看 GitHub 最新正式 Release（只提示；真正升级请执行上面的 pull/up）。
+
+---
+
+## 二、主要功能
+
+### 前台（只读）
+
+| 页面 | 内容 |
+|---|---|
+| 统计总览 | 12 项 KPI、7 张图表、月份范围筛选、深浅主题；底部口径说明可在后台编辑 |
+| 充电明细 | 分页、日期 / 关键字 / 金额筛选、排序、点 ID 看详情 |
+| 加油明细 | 同上，另支持油品标号筛选 |
+| 全部明细 | 统一视图 `v_all_transactions`、类型筛选、按月汇总 |
+| 月综合统计 | 月份筛选、排序、年月跳转到该月全部明细 |
+| 通知中心 | 未处理角标、状态 / 严重程度 / 类别筛选、通知详情与关联流水 |
+
+### 后台（需登录）
+
+- 管理概览、充电数据管理、加油数据管理、月综合统计
+- 通知与异常、OCR 异常管理（查看原图与 OCR 原文、人工核对入库、重跑识别）
+- 数据管理（数据库备份、下载、检查、恢复、删除备份、上传恢复）
+- 系统设置（后台路径、管理员密码、页面品牌、统计口径文案、数据源目录监控、版本与更新）
+- 运行日志、可选 AI 解析配置
+
+### 目录监控与 OCR
+
+- 三个监控目录：充电订单截图、APP 月报截图、加油机照片；**目录决定业务类型**。
+- 支持自动 OCR 识别、校验、判重、入库；不确定的结果进入「OCR 异常管理」由人工核对，不写脏数据。
+- 目录路径可在后台「系统设置 → 数据源目录监控」修改；数据库里没有配置时使用 `.env` 的 `WATCH_*_DIR`。
+- 加油机数码管照片可选用 PaddleOCR 引擎：在后台对应卡片下载依赖后生效；未安装时转人工录入，不影响充电与月报识别。
+
+### 图片与删除
+
+- 编辑订单页支持**更换图片**与**删除图片**；删除图片会解除当前记录关联并按引用情况清理原图文件（同一图片仍被其他记录引用时只解绑、保留文件）。
+- 普通「删除记录」只删除对应业务记录，不会自动删除监控目录中的原图；需要清图请在编辑页使用「删除图片」。
+- 其它功能边界：单管理员自建系统，不做多用户 / 角色 / 注册，不做图片分类，不自动推算缺失的实付金额。
+
+---
+
+## 三、配置项（`.env`）
+
+| 变量 | 说明 | 默认 / 要求 |
+|---|---|---|
+| `WEB_PORT` | 宿主访问端口 | `25678` |
+| `TZ` | 时区 | `Asia/Shanghai` |
+| `BYD_ADMIN_PASSWORD` | 管理员密码首次初始化种子 | 必填；之后以后台修改为准 |
+| `BYD_ADMIN_PATH` | 后台入口初始路径 | `admin` |
+| `BYD_TRUST_PROXY_HEADERS` | 是否信任反向代理来源头 | `0` |
+| `WATCH_CHARGE_DIR` | 充电订单截图宿主目录 | 必填 |
+| `WATCH_MONTHLY_DIR` | APP 月报截图宿主目录 | 必填 |
+| `WATCH_FUEL_DIR` | 加油机照片宿主目录 | 必填 |
+| `BYD_UPDATE_REPO` | 检查更新使用的 GitHub 仓库 | `lg132436/byd-energy-panel` |
+
+> 管理员密码以 PBKDF2 哈希保存在数据库中：`BYD_ADMIN_PASSWORD` 只在数据库尚无密码时生效，之后请在后台修改。
+> 后台路径保存后以数据库为准，`BYD_ADMIN_PATH` 只是数据库无设置时的兜底。
+
+---
+
+## 四、数据与备份
+
+- 数据库：`data/byd-energy-panel.db`（SQLite，统一保存业务数据、设置、通知和图片台账）。
+- 接口返回与界面显示约定：没有数据为 `NULL`、页面显示空白；明确的 0 仍显示为 0。
+- 后台「数据管理」支持立即备份、下载、恢复与删除备份；升级或迁移前建议先做一份备份。
+- 本次容器挂载 `./data:/data`，容器重建不会丢失数据。
+
+---
+
+## 五、本地开发与源码构建
+
+本机开发（默认端口同样为 `25678`）：
+
+```powershell
+python scripts\bootstrap_deps.py
+pwsh -File scripts\build_frontend.ps1
+$env:BYD_ADMIN_PASSWORD = "换成你自己的密码"
+pwsh -File scripts\run_dev.ps1
+# 前台 http://127.0.0.1:25678/
+# 后台 http://127.0.0.1:25678/admin
+```
+
+测试：
+
+```powershell
+cd backend
+$env:PYTHONPATH = "..\.pydeps"
+python -m pytest tests -q -p no:cacheprovider
+```
+
+从源码构建镜像（开发者 / 维护者，需要完整源码）：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
+```
+
+该方式构建本地镜像 `byd-energy-panel:2.0`，不会推送 GHCR；普通用户直接使用上面的 GHCR 拉取安装即可。
+部署权限在服务端校验：写接口、后台范围和数据下载需要 `X-Admin-Token`；`BYD_ENV=production` 时关闭交互式 API 文档 `/docs`。
+
+---
+
+## 许可证
+
+本项目采用 [GNU Affero General Public License v3.0](LICENSE) 授权。
