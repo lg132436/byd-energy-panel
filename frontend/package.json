@@ -1,6 +1,6 @@
 {
   "name": "byd-energy-frontend",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "BYD车辆能耗与费用面板 - 前端",

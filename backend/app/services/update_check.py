@@ -5,7 +5,7 @@
   用于私有仓库（GitHub PAT 只需 read 权限即可，或者 Actions 自动 token 不适用本接口）。
 - 请求 GitHub `GET /repos/{owner}/{repo}/releases/latest`；
   `releases/latest` 不会返回 draft / prerelease，只有正式 Release 才会被当成新版本。
-- 当前版本来自 `app.version.APP_VERSION`（当前 2.0），按数字段比较：
+- 当前版本来自 `app.version.APP_VERSION`（当前 2.1），按数字段比较：
   2.0 < 2.0.1 < 2.1 < 3.0。
 - 不做自动安装，只返回是否有更新，由管理员决定怎么升级 Docker。
 """

@@ -1,4 +1,4 @@
-"""版本号统一为 2.0；显示在 side-brand-sub；系统设置提供检查更新（用户 2026-12-21）。"""
+"""版本号统一为 2.1；显示在 side-brand-sub；系统设置提供检查更新（用户 2026-12-21）。"""
 
 from __future__ import annotations
 
@@ -12,16 +12,16 @@ def _read(rel: str) -> str:
     return (FE / rel).read_text(encoding="utf-8")
 
 
-def test_health_and_admin_config_report_version_2_0(client):
+def test_health_and_admin_config_report_version_2_1(client):
     from app.version import APP_NAME
 
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "2.0"
+    assert health.json()["version"] == "2.1"
 
     config = client.get("/api/admin/config")
     assert config.status_code == 200
-    assert config.json()["version"] == "2.0"
+    assert config.json()["version"] == "2.1"
     assert config.json()["brand"]["title"] == APP_NAME
     assert APP_NAME == "BYD车辆能耗与费用面板"
 
@@ -37,7 +37,7 @@ def test_saved_default_brand_titles_are_renamed(session):
 
 def test_version_shown_in_brand_sub_and_update_panel_in_settings():
     app = _read("admin/AdminApp.vue")
-    assert '<div class="side-brand-sub">管理后台 v{{ auth.config.version || "2.0" }}</div>' in app
+    assert '<div class="side-brand-sub">管理后台 v{{ auth.config.version || "2.1" }}</div>' in app
     assert "top-version" not in app
     home = _read("admin/views/AdminHome.vue")
     assert "app-version-row" not in home
@@ -49,11 +49,11 @@ def test_version_shown_in_brand_sub_and_update_panel_in_settings():
     api = _read("api/index.js")
     assert 'checkUpdate: () => http.get("/admin/update-check")' in api
 
-    # npm 严格要求 3 段 semver；业务/接口/镜像统一显示 2.0（等价 2.0.0）
+    # npm 严格要求 3 段 semver；业务/接口/镜像统一显示 2.1（等价 2.1.0）
     pkg = json.loads((FE.parent / "package.json").read_text(encoding="utf-8"))
-    assert pkg["version"] == "2.0.0"
+    assert pkg["version"] == "2.1.0"
     store = _read("admin/store.js")
-    assert 'version: "2.0"' in store
+    assert 'version: "2.1"' in store
 
 
 def test_update_check_endpoint_requires_admin_and_reports_unconfigured(client, admin_client, monkeypatch):
@@ -64,4 +64,4 @@ def test_update_check_endpoint_requires_admin_and_reports_unconfigured(client, a
     data = res.json()
     assert data["configured"] is False
     assert data["status"] == "unconfigured"
-    assert data["current_version"] == "2.0"
+    assert data["current_version"] == "2.1"

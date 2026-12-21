@@ -26,13 +26,15 @@ def test_source_build_is_a_separate_override_file():
     assert "build:" in build
     assert "context: ." in build
     assert "dockerfile: Dockerfile" in build
-    assert "image: byd-energy-panel:2.0" in build
+    assert "image: byd-energy-panel:2.1" in build
 
 
 def test_readme_install_uses_pull_and_keeps_build_for_developers():
     readme = _read("README.md")
     assert "docker compose pull" in readme
     assert "docker compose up -d" in readme
+    assert "mkdir -p byd-energy-panel/data" in readme
+    assert "Bind mount failed" in readme
     assert "ghcr.io/lg132436/byd-energy-panel:latest" in readme
     assert "docker-compose.build.yml" in readme
     assert "docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build" in readme

@@ -1,7 +1,7 @@
 # BYD车辆能耗与费用面板
 
 BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台只读看板 + 独立管理后台**，自托管于 Docker。
-手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.0**，官方镜像：
+手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.1**，官方镜像：
 
 ```
 ghcr.io/lg132436/byd-energy-panel:latest
@@ -28,14 +28,21 @@ ghcr.io/lg132436/byd-energy-panel:latest
 ## 一、Docker Compose 安装
 
 只需要 Docker 与 Docker Compose v2，**不需要上传源码或本地构建**。
-在 NAS / Linux 主机上新建一个目录（例如 `byd-energy-panel`），准备以下两个文件。
+在 NAS / Linux 主机上新建一个目录（例如 `byd-energy-panel`），并**先在该目录下创建空的 `data` 子目录**，再准备以下两个文件：
+
+```bash
+mkdir -p byd-energy-panel/data
+```
+
+`./data:/data` 是宿主目录绑定挂载，Docker 不会替新部署创建这个宿主目录；漏建时首次启动会报 `Bind mount failed: '.../data' does not exist`。群晖 File Station 里请在部署目录下新建 `data` 文件夹。
 
 ### 1. `docker-compose.yml`
 
 ```yaml
-# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.0）
+# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.1）
 #
 # 普通安装：直接拉取 GHCR 镜像，无需源码和本地构建
+#   mkdir -p data           # 必须先建宿主数据目录，否则启动会 Bind mount failed
 #   cp .env.example .env    # 填管理员密码与三个 WATCH_*_DIR
 #   docker compose pull
 #   docker compose up -d
@@ -167,7 +174,7 @@ docker compose up -d
 - 前台：`http://<主机>:25678/`
 - 后台：`http://<主机>:25678/admin`（初始路径由 `BYD_ADMIN_PATH` 决定）
 - 首次启动后请在后台「系统设置」修改管理员密码与后台路径。
-- 官方镜像发布 `linux/amd64`。`:latest` 与 `:2.0` 随 `main` 最新构建滚动更新，日常拉取无需改 tag；需要固定到某个构建时可用 `:sha-<commit>`。
+- 官方镜像发布 `linux/amd64`。`:latest` 与 `:2.1` 随 `main` 最新构建滚动更新，日常拉取无需改 tag；需要固定到某个构建时可用 `:sha-<commit>`。
 
 ### 4. 更新
 
@@ -273,7 +280,7 @@ python -m pytest tests -q -p no:cacheprovider
 docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 ```
 
-该方式构建本地镜像 `byd-energy-panel:2.0`，不会推送 GHCR；普通用户直接使用上面的 GHCR 拉取安装即可。
+该方式构建本地镜像 `byd-energy-panel:2.1`，不会推送 GHCR；普通用户直接使用上面的 GHCR 拉取安装即可。
 部署权限在服务端校验：写接口、后台范围和数据下载需要 `X-Admin-Token`；`BYD_ENV=production` 时关闭交互式 API 文档 `/docs`。
 
 ---

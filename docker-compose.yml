@@ -1,6 +1,7 @@
-# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.0）
+# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.1）
 #
 # 普通安装：直接拉取 GHCR 镜像，无需源码和本地构建
+#   mkdir -p data           # 必须先建宿主数据目录，否则启动会 Bind mount failed
 #   cp .env.example .env    # 填管理员密码与三个 WATCH_*_DIR
 #   docker compose pull
 #   docker compose up -d

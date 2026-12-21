@@ -5,4 +5,4 @@
 """
 
 APP_NAME = "BYD车辆能耗与费用面板"
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
