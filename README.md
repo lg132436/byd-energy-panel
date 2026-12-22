@@ -31,15 +31,20 @@ ghcr.io/lg132436/byd-energy-panel:2.2
 
 ![前台手机页面图表（浅色）](docs/screenshots/06-front-mobile-charts-light.png)
 
-### 输入图片示例
+### 数据源监控目录截图示例
 
-下列三张图片展示项目支持的 OCR 输入类型。点击图片可查看大图：
+按业务类型把图片放入 `.env` 中对应变量配置的 NAS 监控目录。点击图片可查看大图：
 
 <table>
   <tr>
-    <td align="center" valign="top"><a href="docs/screenshots/07-example-charging-order.jpg"><img src="docs/screenshots/07-example-charging-order.jpg" width="230" alt="充电订单截图示例"></a><br><sub>充电订单截图</sub></td>
-    <td align="center" valign="top"><a href="docs/screenshots/08-example-fuel-pump.jpg"><img src="docs/screenshots/08-example-fuel-pump.jpg" width="230" alt="加油机照片示例"></a><br><sub>加油机照片</sub></td>
-    <td align="center" valign="top"><a href="docs/screenshots/09-example-monthly-report.jpg"><img src="docs/screenshots/09-example-monthly-report.jpg" width="150" alt="APP 月报长截图示例"></a><br><sub>APP 月报长截图</sub></td>
+    <th align="center" valign="bottom">充电订单截图<br><code>WATCH_CHARGE_DIR</code><br><sub>已支持多种充电平台小程序截图</sub></th>
+    <th align="center" valign="bottom">加油机照片<br><code>WATCH_FUEL_DIR</code></th>
+    <th align="center" valign="bottom">APP 月报长截图<br><code>WATCH_MONTHLY_DIR</code></th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="docs/screenshots/07-example-charging-order.jpg"><img src="docs/screenshots/07-example-charging-order.jpg" width="230" alt="充电订单截图示例"></a></td>
+    <td align="center" valign="top"><a href="docs/screenshots/08-example-fuel-pump.jpg"><img src="docs/screenshots/08-example-fuel-pump.jpg" width="230" alt="加油机照片示例"></a></td>
+    <td align="center" valign="top"><a href="docs/screenshots/09-example-monthly-report.jpg"><img src="docs/screenshots/09-example-monthly-report.jpg" width="150" alt="APP 月报长截图示例"></a></td>
   </tr>
 </table>
 
