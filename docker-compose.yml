@@ -1,4 +1,4 @@
-# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.1）
+# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.2）
 #
 # 普通安装：直接拉取 GHCR 镜像，无需源码和本地构建
 #   mkdir -p data           # 必须先建宿主数据目录，否则启动会 Bind mount failed
@@ -15,13 +15,13 @@
 # 维护者从源码构建（会叠加 docker-compose.build.yml）：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 #
-# 镜像：ghcr.io/lg132436/byd-energy-panel:2.1 （linux/amd64，固定到已审阅发布 tag）
+# 镜像：ghcr.io/lg132436/byd-energy-panel:2.2 （linux/amd64，固定到已审阅发布 tag）
 
 services:
   # 服务名（compose 内部标识，也是日志前缀）
   byd-energy-panel:
     # 固定到已审阅的发布 tag；main 分支构建只推 sha-* / edge，不再覆盖这个 tag。
-    image: ghcr.io/lg132436/byd-energy-panel:2.1
+    image: ghcr.io/lg132436/byd-energy-panel:2.2
     pull_policy: missing
     container_name: byd-energy-panel
     restart: unless-stopped

@@ -52,7 +52,7 @@
         </span>
         <div class="side-brand-text">
           <div class="side-brand-title">{{ auth.config.brand.title }}</div>
-        <div class="side-brand-sub">管理后台 v{{ auth.config.version || "2.1" }}</div>
+        <div class="side-brand-sub">管理后台 v{{ auth.config.version || "2.2" }}</div>
         </div>
       </div>
 

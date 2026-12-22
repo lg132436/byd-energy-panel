@@ -5,10 +5,10 @@
 # 或仅构建：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel build
 #
-# 构建出的本地镜像沿用 byd-energy-panel:2.1，不覆盖远程 GHCR 标签。
+# 构建出的本地镜像沿用 byd-energy-panel:2.2，不覆盖远程 GHCR 标签。
 services:
   byd-energy-panel:
     build:
       context: .
       dockerfile: Dockerfile
-    image: byd-energy-panel:2.1
+    image: byd-energy-panel:2.2

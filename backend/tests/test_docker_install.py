@@ -13,7 +13,7 @@ def _read(rel: str) -> str:
 
 def test_default_compose_pulls_official_ghcr_image_without_build():
     compose = _read("docker-compose.yml")
-    assert "image: ghcr.io/lg132436/byd-energy-panel:2.1" in compose
+    assert "image: ghcr.io/lg132436/byd-energy-panel:2.2" in compose
     assert "pull_policy: missing" in compose
     for line in ("read_only: true", "cap_drop:", "no-new-privileges:true", "pids_limit:", "mem_limit:", "BYD_AI_ALLOWED_HOSTS"):
         assert line in compose, line
@@ -28,7 +28,7 @@ def test_source_build_is_a_separate_override_file():
     assert "build:" in build
     assert "context: ." in build
     assert "dockerfile: Dockerfile" in build
-    assert "image: byd-energy-panel:2.1" in build
+    assert "image: byd-energy-panel:2.2" in build
 
 
 def test_readme_install_uses_pull_and_keeps_build_for_developers():
@@ -37,7 +37,7 @@ def test_readme_install_uses_pull_and_keeps_build_for_developers():
     assert "docker compose up -d" in readme
     assert "mkdir -p byd-energy-panel/data" in readme
     assert "Bind mount failed" in readme
-    assert "ghcr.io/lg132436/byd-energy-panel:2.1" in readme
+    assert "ghcr.io/lg132436/byd-energy-panel:2.2" in readme
     assert "docker-compose.build.yml" in readme
     assert "docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build" in readme
     # 旧的普通安装方式（上传整目录 + up --build）不能再出现在 README
@@ -93,4 +93,23 @@ def test_workflow_actions_are_commit_pinned_and_not_rolling_release_tag():
                  "docker/build-push-action@"):
         trigger = workflow.index(name) + len(name)
         assert len(workflow[trigger:trigger + 40].split()[0]) == 40, name
-    assert "ghcr.io/${{ github.repository }}:2.1" not in workflow
+    assert "ghcr.io/${{ github.repository }}:2.2" not in workflow
+    assert "org.opencontainers.image.version=2.2" in workflow
+
+
+def test_readme_example_input_images_are_present_and_exif_free():
+    from PIL import Image
+
+    readme = _read("README.md")
+    names = (
+        "07-example-charging-order.jpg",
+        "08-example-fuel-pump.jpg",
+        "09-example-monthly-report.jpg",
+    )
+    for name in names:
+        rel = f"docs/screenshots/{name}"
+        assert rel in readme, rel
+        path = ROOT / rel
+        assert path.is_file() and path.stat().st_size > 10_000, rel
+        with Image.open(path) as image:
+            assert not image.getexif(), f"{rel} 仍包含 EXIF"

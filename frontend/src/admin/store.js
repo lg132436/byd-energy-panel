@@ -22,7 +22,7 @@ const DEFAULT_BRAND = {
 };
 
 const DEFAULT_CONFIG = {
-  version: "2.1",
+  version: "2.2",
   admin_path: "admin",
   url: "/admin",
   enabled: true,

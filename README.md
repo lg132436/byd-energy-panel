@@ -1,15 +1,15 @@
 # BYD车辆能耗与费用面板
 
 BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台只读看板 + 独立管理后台**，自托管于 Docker。
-手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.1**，官方镜像：
+手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.2**，官方镜像：
 
 ```
-ghcr.io/lg132436/byd-energy-panel:2.1
+ghcr.io/lg132436/byd-energy-panel:2.2
 ```
 
 ## 界面预览
 
-> 截图使用独立合成演示数据，不含真实业务记录。
+> 以下界面截图与输入图片示例仅用于说明功能与输入格式，不含真实个人业务记录；示例图的发布副本已移除 EXIF 元数据。
 
 **前台 PC · 统计总览（深色）**
 
@@ -31,6 +31,20 @@ ghcr.io/lg132436/byd-energy-panel:2.1
 
 ![前台手机页面图表（浅色）](docs/screenshots/06-front-mobile-charts-light.png)
 
+### 输入图片示例
+
+下列三张图片展示项目支持的 OCR 输入类型。点击图片可查看大图：
+
+<table>
+  <tr>
+    <td align="center" valign="top"><a href="docs/screenshots/07-example-charging-order.jpg"><img src="docs/screenshots/07-example-charging-order.jpg" width="230" alt="充电订单截图示例"></a><br><sub>充电订单截图</sub></td>
+    <td align="center" valign="top"><a href="docs/screenshots/08-example-fuel-pump.jpg"><img src="docs/screenshots/08-example-fuel-pump.jpg" width="230" alt="加油机照片示例"></a><br><sub>加油机照片</sub></td>
+    <td align="center" valign="top"><a href="docs/screenshots/09-example-monthly-report.jpg"><img src="docs/screenshots/09-example-monthly-report.jpg" width="150" alt="APP 月报长截图示例"></a><br><sub>APP 月报长截图</sub></td>
+  </tr>
+</table>
+
+识别流程只需要把这三类图片放入对应的 NAS 目录（充电订单 / APP 月报 / 加油机照片），不提供前台匿名图片上传接口。
+
 ---
 
 ## 一、Docker Compose 安装
@@ -47,7 +61,7 @@ mkdir -p byd-energy-panel/data
 ### 1. `docker-compose.yml`
 
 ```yaml
-# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.1）
+# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.2）
 #
 # 普通安装：直接拉取 GHCR 镜像，无需源码和本地构建
 #   mkdir -p data           # 必须先建宿主数据目录，否则启动会 Bind mount failed
@@ -64,13 +78,13 @@ mkdir -p byd-energy-panel/data
 # 维护者从源码构建（会叠加 docker-compose.build.yml）：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 #
-# 镜像：ghcr.io/lg132436/byd-energy-panel:2.1 （linux/amd64，固定到已审阅发布 tag）
+# 镜像：ghcr.io/lg132436/byd-energy-panel:2.2 （linux/amd64，固定到已审阅发布 tag）
 
 services:
   # 服务名（compose 内部标识，也是日志前缀）
   byd-energy-panel:
     # 固定到已审阅的发布 tag；main 分支构建只推 sha-* / edge，不再覆盖这个 tag。
-    image: ghcr.io/lg132436/byd-energy-panel:2.1
+    image: ghcr.io/lg132436/byd-energy-panel:2.2
     pull_policy: missing
     container_name: byd-energy-panel
     restart: unless-stopped
@@ -205,7 +219,7 @@ docker compose up -d
 - 前台：`http://<主机>:25678/`
 - 后台：`http://<主机>:25678/admin`（初始路径由 `BYD_ADMIN_PATH` 决定）
 - 首次启动后请在后台「系统设置」修改管理员密码与后台路径。
-- 官方镜像发布 `linux/amd64`。Compose 默认固定到已审阅的 `:2.1` 发布 tag；`main` 分支只推送 `:edge` 与不可变 `:sha-<commit>`。生产环境建议再固定到镜像 digest。升级前请先审阅新版本的安全变更。
+- 官方镜像发布 `linux/amd64`。Compose 默认固定到已审阅的 `:2.2` 发布 tag；`main` 分支只推送 `:edge` 与不可变 `:sha-<commit>`。生产环境建议再固定到镜像 digest。升级前请先审阅新版本的安全变更。
 
 ### 4. 更新
 
@@ -313,7 +327,7 @@ python -m pytest tests -q -p no:cacheprovider
 docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 ```
 
-该方式构建本地镜像 `byd-energy-panel:2.1`，不会推送 GHCR；普通用户直接使用上面的 GHCR 拉取安装即可。
+该方式构建本地镜像 `byd-energy-panel:2.2`，不会推送 GHCR；普通用户直接使用上面的 GHCR 拉取安装即可。
 部署权限在服务端校验：写接口、后台范围和数据下载需要 `X-Admin-Token`；`BYD_ENV=production` 时关闭交互式 API 文档 `/docs`。
 
 ---
