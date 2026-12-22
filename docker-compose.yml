@@ -15,13 +15,13 @@
 # 维护者从源码构建（会叠加 docker-compose.build.yml）：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 #
-# 镜像：ghcr.io/lg132436/byd-energy-panel:2.2 （linux/amd64，固定到已审阅发布 tag）
+# 镜像：ghcr.io/lg132436/byd-energy-panel:latest （linux/amd64，跟随正式 Release 更新）
 
 services:
   # 服务名（compose 内部标识，也是日志前缀）
   byd-energy-panel:
-    # 固定到已审阅的发布 tag；main 分支构建只推 sha-* / edge，不再覆盖这个 tag。
-    image: ghcr.io/lg132436/byd-energy-panel:2.2
+    # 使用可变的 latest 标签，便于群晖 Container Manager 检测新版本；main 分支只推 sha-* / edge。
+    image: ghcr.io/lg132436/byd-energy-panel:latest
     pull_policy: missing
     container_name: byd-energy-panel
     restart: unless-stopped

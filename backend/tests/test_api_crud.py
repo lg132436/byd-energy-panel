@@ -1663,7 +1663,20 @@ def test_notes_defaults_public(client):
     assert body["title"] == "四、数据口径与注意事项"
     assert body["subtitle"] == "读图前请先确认"
     assert "{month_start}" in body["body"]
-    assert body["body"].count("\n") >= 5
+    assert body["body"] == body["default_body"]
+    assert len(body["body"].splitlines()) == 12
+    for token in (
+        "数据来源：月报截图",
+        "充电订单截图、加油机照片",
+        "EV 里程 = 总里程 − HEV 里程",
+        "月度百公里电耗 = 行驶耗电 ÷ EV 里程 × 100",
+        "哨兵耗电 = 充电量 − 行驶耗电",
+        "按筛选范围内总量加权计算",
+        "APP 总费用",
+        "充电 / 加油次数",
+        "空值与颜色",
+    ):
+        assert token in body["body"], token
 
 
 def test_notes_update_requires_login(client):

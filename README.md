@@ -4,13 +4,20 @@ BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台
 手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.2**，官方镜像：
 
 ```
-ghcr.io/lg132436/byd-energy-panel:2.2
+ghcr.io/lg132436/byd-energy-panel:latest
 ```
 
 
-## 工作流程： 
-```
-手机截图/加油机拍照-同步到NAS（Synology Drive等）-监控NAS指定目录-OCR识别-自动入库。
+## 工作流程
+
+手机截图 / 加油机拍照 → 同步到 NAS（如 Synology Drive） → 监控指定目录 → OCR 识别 → 自动入库
+
+```mermaid
+flowchart LR
+    A["手机截图 / 加油机拍照"] --> B["同步到 NAS<br/>Synology Drive 等"]
+    B --> C["监控 NAS 指定目录"]
+    C --> D["OCR 识别"]
+    D --> E["自动入库"]
 ```
 
 
@@ -90,13 +97,13 @@ mkdir -p byd-energy-panel/data
 # 维护者从源码构建（会叠加 docker-compose.build.yml）：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 #
-# 镜像：ghcr.io/lg132436/byd-energy-panel:2.2 （linux/amd64，固定到已审阅发布 tag）
+# 镜像：ghcr.io/lg132436/byd-energy-panel:latest （linux/amd64，跟随正式 Release 更新）
 
 services:
   # 服务名（compose 内部标识，也是日志前缀）
   byd-energy-panel:
-    # 固定到已审阅的发布 tag；main 分支构建只推 sha-* / edge，不再覆盖这个 tag。
-    image: ghcr.io/lg132436/byd-energy-panel:2.2
+    # 使用可变的 latest 标签，便于群晖 Container Manager 检测新版本；main 分支只推 sha-* / edge。
+    image: ghcr.io/lg132436/byd-energy-panel:latest
     pull_policy: missing
     container_name: byd-energy-panel
     restart: unless-stopped
@@ -231,7 +238,7 @@ docker compose up -d
 - 前台：`http://<主机>:25678/`
 - 后台：`http://<主机>:25678/admin`（初始路径由 `BYD_ADMIN_PATH` 决定）
 - 首次启动后请在后台「系统设置」修改管理员密码与后台路径。
-- 官方镜像发布 `linux/amd64`。Compose 默认固定到已审阅的 `:2.2` 发布 tag；`main` 分支只推送 `:edge` 与不可变 `:sha-<commit>`。生产环境建议再固定到镜像 digest。升级前请先审阅新版本的安全变更。
+- 官方镜像发布 `linux/amd64`。Compose 默认使用可变的 `:latest`（每次正式 Release 更新，便于群晖 Container Manager 检测更新）；`main` 分支只推送 `:edge` 与不可变 `:sha-<commit>`，不会更新 `:latest`。如需完全可复现部署，请固定到具体版本 tag 或镜像 digest。升级前请先审阅新版本的安全变更。
 
 ### 4. 更新
 

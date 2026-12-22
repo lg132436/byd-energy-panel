@@ -13,7 +13,7 @@ def _read(rel: str) -> str:
 
 def test_default_compose_pulls_official_ghcr_image_without_build():
     compose = _read("docker-compose.yml")
-    assert "image: ghcr.io/lg132436/byd-energy-panel:2.2" in compose
+    assert "image: ghcr.io/lg132436/byd-energy-panel:latest" in compose
     assert "pull_policy: missing" in compose
     for line in ("read_only: true", "cap_drop:", "no-new-privileges:true", "pids_limit:", "mem_limit:", "BYD_AI_ALLOWED_HOSTS"):
         assert line in compose, line
@@ -37,7 +37,7 @@ def test_readme_install_uses_pull_and_keeps_build_for_developers():
     assert "docker compose up -d" in readme
     assert "mkdir -p byd-energy-panel/data" in readme
     assert "Bind mount failed" in readme
-    assert "ghcr.io/lg132436/byd-energy-panel:2.2" in readme
+    assert "ghcr.io/lg132436/byd-energy-panel:latest" in readme
     assert "docker-compose.build.yml" in readme
     assert "docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build" in readme
     # 旧的普通安装方式（上传整目录 + up --build）不能再出现在 README
@@ -113,3 +113,12 @@ def test_readme_example_input_images_are_present_and_exif_free():
         assert path.is_file() and path.stat().st_size > 10_000, rel
         with Image.open(path) as image:
             assert not image.getexif(), f"{rel} 仍包含 EXIF"
+
+
+def test_readme_workflow_uses_summary_and_mermaid_diagram():
+    readme = _read("README.md")
+    assert "## 工作流程\n" in readme
+    assert "手机截图 / 加油机拍照 → 同步到 NAS（如 Synology Drive） → 监控指定目录 → OCR 识别 → 自动入库" in readme
+    assert "```mermaid\nflowchart LR\n" in readme
+    for node in ("同步到 NAS", "监控 NAS 指定目录", "OCR 识别", "自动入库"):
+        assert node in readme, node

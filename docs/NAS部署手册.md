@@ -1,6 +1,6 @@
 # 群晖 NAS 部署指南（Container Manager）
 
-官方镜像：`ghcr.io/lg132436/byd-energy-panel:2.2`（`linux/amd64`，固定到已审阅的发布 tag；生产可直接固定到镜像 digest）。
+官方镜像：`ghcr.io/lg132436/byd-energy-panel:latest`（`linux/amd64`，跟随正式 Release 更新，便于 Container Manager 检测更新；如需可复现部署可固定到具体版本 tag 或镜像 digest）。
 普通安装**不需要上传源码、不需要本地构建，也不需要 SSH**。完整 `docker-compose.yml` 与 `.env` 内容见 [README.md](../README.md) 的「Docker Compose 安装」。
 
 ## 一、准备部署目录
@@ -24,7 +24,7 @@
    - 项目名称：`byd-energy-panel`
    - 路径：`/volume2/docker/byd-energy-panel`
    - 来源：**使用现有的 docker-compose.yml**
-3. 按向导继续并完成创建。系统会识别编排并**从 GHCR 拉取 2.2 镜像**后启动，无需选择本地构建。
+3. 按向导继续并完成创建。系统会识别编排并**从 GHCR 拉取 latest 镜像**（当前版本 2.2）后启动，无需选择本地构建。
 4. 如果向导中有环境变量页面，可留空，直接使用同目录 `.env`。
 
 ## 三、访问与检查
