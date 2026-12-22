@@ -47,14 +47,14 @@
               原来 ID 只是纯文本，不可点击。
               现在与充电明细一致：点 ID 弹出一列布局的详情弹窗。
           -->
-          <el-table-column prop="id" label="ID" width="70" align="left" fixed>
+          <el-table-column prop="id" label="ID" width="84" align="left" fixed sortable="custom">
             <template #default="{ row }">
               <el-button link type="primary" size="small" @click="openDetail(row)">
                 {{ row.id }}
               </el-button>
             </template>
           </el-table-column>
-          <el-table-column label="年月" :width="widths.__ym" fixed>
+          <el-table-column prop="year" label="年月" :width="widths.__ym" fixed sortable="custom">
             <template #default="{ row }">
               <a class="month-link" :title="`查看 ${row.year}-${String(row.month).padStart(2, '0')} 的全部明细`" @click="goMonth(row)">
                 {{ row.year }}-{{ String(row.month).padStart(2, "0") }}

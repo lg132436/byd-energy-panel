@@ -72,6 +72,7 @@ def list_monthly(
     grand_total = db.execute(select(func.count()).select_from(MonthlyReport)).scalar_one()
 
     allowed = {
+        "id": MonthlyReport.id,
         "year": MonthlyReport.year,
         "month": MonthlyReport.month,
         "driving_mileage": MonthlyReport.driving_mileage,

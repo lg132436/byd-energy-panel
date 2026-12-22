@@ -1266,6 +1266,35 @@ def test_monthly_sort_by_any_column(client):
         assert client.get("/api/monthly", params={"sort_by": column}).status_code == 200
 
 
+def test_monthly_sort_by_id_uses_id_not_year_fallback(client, session):
+    from app.models import MonthlyReport
+
+    # 让 ID 顺序与年月顺序故意相反：高 ID 记录放在更早的年份。
+    # 如果后端没有把 id 加入排序白名单，就会静默回退到按 year 排序。
+    session.add(MonthlyReport(id=9999, year=2000, month=1))
+    session.commit()
+
+    asc = client.get("/api/monthly", params={"sort_by": "id", "sort_dir": "asc", "page_size": 100}).json()
+    asc_ids = [item["id"] for item in asc["items"]]
+    assert asc_ids == sorted(asc_ids)
+    assert asc_ids[0] == 1 and asc_ids[-1] == 9999
+
+    desc = client.get("/api/monthly", params={"sort_by": "id", "sort_dir": "desc", "page_size": 100}).json()
+    desc_ids = [item["id"] for item in desc["items"]]
+    assert desc_ids == sorted(desc_ids, reverse=True)
+    assert desc_ids[0] == 9999
+
+
+def test_monthly_frontend_id_and_year_month_headers_are_sortable():
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "views" / "MonthlyView.vue").read_text(
+        encoding="utf-8"
+    )
+    assert '<el-table-column prop="id" label="ID" width="84" align="left" fixed sortable="custom">' in src
+    assert '<el-table-column prop="year" label="年月" :width="widths.__ym" fixed sortable="custom">' in src
+
+
 def test_monthly_sort_keeps_month_order_when_sorting_by_year(client):
     body = client.get("/api/monthly", params={"sort_by": "year", "sort_dir": "desc"}).json()
     keys = [(item["year"], item["month"]) for item in body["items"]]
