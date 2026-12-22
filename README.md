@@ -14,7 +14,7 @@ ghcr.io/lg132436/byd-energy-panel:latest
 
 ```mermaid
 flowchart LR
-    A["手机截图 / 加油机拍照"] --> B["同步到 NAS<br/>Synology Drive 等"]
+    A["手机截图 / 加油机拍照"] --> B["同步到 NAS<br/>可用Synology Drive 等"]
     B --> C["监控 NAS 指定目录"]
     C --> D["OCR 识别"]
     D --> E["自动入库"]
