@@ -27,8 +27,6 @@ KEY_ICON_KIND = "brand.icon_kind"  # preset | upload | none
 KEY_ICON_VALUE = "brand.icon_value"  # preset 时为字符；upload 时为文件名
 
 DEFAULT_TITLE = APP_NAME
-# 已保存的旧默认标题统一映射到当前项目名。
-_OLD_DEFAULT_TITLES = {"车辆能耗与成本面板", "车辆能耗与费用面板"}
 DEFAULT_ICON_KIND = "preset"
 DEFAULT_ICON_VALUE = "⚡"
 
@@ -184,8 +182,6 @@ def _set(session: Session, key: str, value: str | None) -> None:
 def read_settings(session: Session) -> dict:
     """读取当前品牌设置。"""
     title = _get(session, KEY_TITLE) or DEFAULT_TITLE
-    if title in _OLD_DEFAULT_TITLES:
-        title = DEFAULT_TITLE
     kind = _get(session, KEY_ICON_KIND) or DEFAULT_ICON_KIND
     value = _get(session, KEY_ICON_VALUE) or DEFAULT_ICON_VALUE
 

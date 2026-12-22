@@ -51,7 +51,11 @@
           <template v-else>{{ brandIcon.value }}</template>
         </span>
         <div class="side-brand-text">
-          <div class="side-brand-title" :class="{ 'is-single-line': brandTitleFitsSingleLine }">
+          <div
+            class="side-brand-title"
+            :class="{ 'is-single-line': brandTitleFitsSingleLine }"
+            :style="{ fontSize: brandTitleFontSize }"
+          >
             {{ auth.config.brand.title }}
           </div>
         <div class="side-brand-sub">
@@ -266,6 +270,13 @@ const currentTitle = computed(() => route.meta?.title || "管理后台");
 const brandTitleFitsSingleLine = computed(
   () => Array.from(String(auth.config.brand?.title || "").trim()).length <= 12,
 );
+const brandTitleFontSize = computed(() => {
+  const title = String(auth.config.brand?.title || "").trim();
+  const length = Array.from(title).length;
+  if (!length || length > 12) return "";
+  // 字数越少字号越大：12 字约 12px，10 字约 14px，8 字以内最大 16px。
+  return `${Math.max(12, Math.min(16, Math.round((140 / length) * 10) / 10))}px`;
+});
 const updateAvailable = computed(
   () =>
     auth.authed &&

@@ -26,13 +26,13 @@ def test_health_and_admin_config_report_version_2_2(client):
     assert APP_NAME == "BYD车辆能耗与费用面板"
 
 
-def test_saved_default_brand_titles_are_renamed(session):
+def test_saved_brand_titles_are_not_rewritten(session):
     from app.services import brand, settings_store
 
-    for old in ("车辆能耗与成本面板", "车辆能耗与费用面板"):
-        settings_store.set(session, brand.KEY_TITLE, old)
+    for title in ("车辆能耗与成本面板", "车辆能耗与费用面板", "我的能耗面板"):
+        settings_store.set(session, brand.KEY_TITLE, title)
         session.flush()
-        assert brand.read_settings(session)["title"] == "BYD车辆能耗与费用面板"
+        assert brand.read_settings(session)["title"] == title
 
 
 def test_version_shown_in_brand_sub_and_update_panel_in_settings():
@@ -93,11 +93,17 @@ def test_brand_title_within_twelve_chars_uses_single_line_style():
     app = _read("admin/AdminApp.vue")
     assert ':class="{ \'is-single-line\': brandTitleFitsSingleLine }"' in app
     assert "Array.from(String(auth.config.brand?.title || \"\").trim()).length <= 12" in app
+    assert ':style="{ fontSize: brandTitleFontSize }"' in app
+    assert "brandTitleFontSize = computed" in app
+    assert "Math.max(12, Math.min(16" in app
     css = _read("styles/admin.css")
     assert ".side-brand-title.is-single-line" in css
     single_line = css.split(".side-brand-title.is-single-line", 1)[1].split("}", 1)[0]
     assert "white-space: nowrap" in single_line
     assert "font-size: 12px" in single_line
+    settings = _read("admin/views/AdminSettings.vue")
+    assert 'ElMessage.success("页面品牌已保存，刷新后生效")' in settings
+    assert "页面品牌已保存，前台刷新后生效" not in settings
 
 
 def test_update_check_endpoint_requires_admin_and_reports_unconfigured(client, admin_client, monkeypatch):

@@ -1518,7 +1518,7 @@ async function saveBrand() {
     brandForm.iconUrl = result.icon_url || null;
     uploadedIcons.value = result.uploaded_icons || [];
     await loadConfig();
-    ElMessage.success("页面品牌已保存，前台刷新后生效");
+    ElMessage.success("页面品牌已保存，刷新后生效");
   } catch (error) {
     ElMessage.error(error.message);
   } finally {

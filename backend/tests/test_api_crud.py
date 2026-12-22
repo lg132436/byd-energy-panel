@@ -1041,6 +1041,14 @@ def test_brand_update_title(admin_client):
     assert admin_client.get("/api/admin/brand").json()["title"] == "我的能耗面板"
 
 
+def test_brand_update_old_default_like_title_persists(admin_client):
+    """用户主动保存的标题即使与旧默认名相同，也不能在读取时被改回带 BYD 的默认名。"""
+    for title in ("车辆能耗与费用面板", "车辆能耗与成本面板"):
+        body = admin_client.put("/api/admin/brand", json={"title": title}).json()
+        assert body["title"] == title
+        assert admin_client.get("/api/admin/brand").json()["title"] == title
+
+
 def test_brand_title_validation(admin_client):
     assert admin_client.put("/api/admin/brand", json={"title": ""}).status_code == 400
     assert admin_client.put("/api/admin/brand", json={"title": "x" * 30}).status_code == 400
