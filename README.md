@@ -7,10 +7,12 @@ BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台
 ghcr.io/lg132436/byd-energy-panel:2.2
 ```
 
+
 ## 工作流程： 
 ```
-手机截图-同步到NAS（Synology Drive等）-监控NAS指定目录-OCR识别-自动入库。
+手机截图/加油机拍照-同步到NAS（Synology Drive等）-监控NAS指定目录-OCR识别-自动入库。
 ```
+
 
 ## 界面预览
 
