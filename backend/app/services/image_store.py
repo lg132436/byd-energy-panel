@@ -59,6 +59,32 @@ def originals_dir(data_dir: Path | None = None) -> Path:
     return Path(data_dir or config.DATA_DIR) / ORIGINALS_SUBDIR
 
 
+def safe_subpath_under(base: str | Path, name: str | None) -> Path | None:
+    """安全拼接并解析 base 下的相对路径；拒绝绝对路径、`..` 与任意符号链接。"""
+    text = str(name or "")
+    if not text or "\x00" in text or text.startswith(("/", "\\")):
+        return None
+    raw = Path(text)
+    if raw.is_absolute():
+        return None
+    parts = [part for part in text.replace("\\", "/").split("/") if part]
+    if not parts or any(part in {".", ".."} for part in parts):
+        return None
+    try:
+        base_resolved = Path(base).resolve()
+        current = base_resolved
+        for part in parts:
+            current = current / part
+            if current.is_symlink():
+                return None
+        resolved = current.resolve()
+        if base_resolved not in resolved.parents:
+            return None
+        return resolved
+    except (OSError, ValueError):
+        return None
+
+
 def upload_dir(image_type: str = "charge", watch_dir: str | Path | None = None) -> Path | None:
     """上传该落到哪个监控目录。
 
@@ -94,19 +120,24 @@ def _unique_dest(directory: Path, filename: str, raw: bytes) -> Path:
     用原文件名，但不能覆盖掉用户的另一张同名图）。
     """
     dest = directory / filename
-    if not dest.exists():
+    if dest.is_symlink():
+        pass
+    elif not dest.exists():
         return dest
 
-    try:
-        if dest.read_bytes() == raw:
-            return dest        # 完全一样，复用
-    except OSError:
-        pass
+    if not dest.is_symlink():
+        try:
+            if dest.read_bytes() == raw:
+                return dest        # 完全一样，复用
+        except OSError:
+            pass
 
     stem = Path(filename).stem
     suffix = Path(filename).suffix
     for i in range(1, 1000):
         cand = directory / f"{stem}-{i}{suffix}"
+        if cand.is_symlink():
+            continue
         if not cand.exists():
             return cand
         try:
@@ -115,6 +146,21 @@ def _unique_dest(directory: Path, filename: str, raw: bytes) -> Path:
         except OSError:
             pass
     raise ValueError(f"{filename} 同名文件过多，无法保存")
+
+
+def _write_new_exclusive(dest: Path, raw: bytes) -> None:
+    """排他创建新文件，避免跟随悬空符号链接或覆盖已存在内容。"""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(dest, flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw)
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
 
 
 def apply_mtime(path: Path, mtime: float | None) -> None:
@@ -206,7 +252,7 @@ def save_original(
             filename = _safe_name(name or f"{file_hash}{suffix}", suffix)
             dest = _unique_dest(target, filename, raw)
             if not dest.exists():
-                dest.write_bytes(raw)
+                _write_new_exclusive(dest, raw)
                 # ⚠ 2026-12-14（用户）：上传不改图片修改时间
                 apply_mtime(dest, mtime)
                 try:
@@ -226,7 +272,7 @@ def save_original(
     target_dir.mkdir(parents=True, exist_ok=True)
     dest = target_dir / f"{file_hash}{suffix}"
     if not dest.exists():
-        dest.write_bytes(raw)
+        _write_new_exclusive(dest, raw)
         # ⚠ 2026-12-14（用户）：上传不改图片修改时间（回落路径同样还原）
         apply_mtime(dest, mtime)
         try:
@@ -249,19 +295,28 @@ def resolve_image_path(
         return None
     base = Path(data_dir or config.DATA_DIR)
 
-    candidates: list[Path] = []
+    candidates: list[Path | None] = []
     if record.file_path:
         raw = Path(record.file_path)
-        candidates.append(raw if raw.is_absolute() else base / raw)
+        if raw.is_absolute():
+            parent = (
+                Path(record.source_dir)
+                if record.source_dir and Path(record.source_dir).is_absolute()
+                else raw.parent
+            )
+            candidates.append(safe_subpath_under(parent, raw.name))
+        else:
+            candidates.append(safe_subpath_under(base, str(raw)))
     if record.file_name:
-        # 兜底：早期记录只存了文件名，文件在 originals/ 下
-        candidates.append(originals_dir(base) / record.file_name)
+        # 兜底：早期记录只存了文件名，文件在 originals/ 下；
+        # 文件名只能是一个纯文件名，且内容必须仍在允许目录内。
+        candidates.append(safe_subpath_under(originals_dir(base), record.file_name))
         if record.source_dir and Path(record.source_dir).is_absolute():
-            candidates.append(Path(record.source_dir) / record.file_name)
+            candidates.append(safe_subpath_under(Path(record.source_dir), record.file_name))
 
     for candidate in candidates:
         try:
-            if candidate.is_file():
+            if candidate is not None and candidate.is_file():
                 return candidate
         except OSError:
             continue

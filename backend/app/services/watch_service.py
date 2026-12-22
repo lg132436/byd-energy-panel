@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import config, database
@@ -48,6 +48,7 @@ from ..models import (
     Notification,
 )
 from . import image_ownership, image_pipeline, notify, watch_settings
+from .image_meta import image_dimensions
 from .image_store import IMAGE_SUFFIXES
 from .timeutil import now_local
 
@@ -75,6 +76,9 @@ MAX_INTERVAL = MAX_INTERVAL_MIN * SECONDS_PER_MINUTE
 #: 每轮每目录最多处理多少张新图，避免一次倒入几百张时把 CPU 占满、
 #: 让 Web 请求（同一进程内的 OCR 是同步的）卡住。
 MAX_PER_ROUND = 8
+#: 外部图片目录的资源上限，与手工上传路径的 12MB 对齐。
+MAX_MONITOR_IMAGE_BYTES = 12 * 1024 * 1024
+MAX_MONITOR_IMAGE_PIXELS = 60_000_000
 
 #: 单张图失败后的重试上限（之后不再自动重试，等人工在「OCR 异常管理」处理）
 MAX_ATTEMPTS = 3
@@ -290,6 +294,7 @@ def _migrate_renamed_record(
 
     old_name = record.file_name
     old_path = record.file_path
+    old_hash = record.file_hash
 
     record.file_path = str(path)
     record.file_name = path.name
@@ -299,7 +304,7 @@ def _migrate_renamed_record(
     record.status = "pending_ocr"
 
     # ⚠ 关键修复：业务表的 image_name 必须跟着改，否则图片打不开
-    updated = _rename_in_business_tables(db, old_name, path.name)
+    updated = _rename_in_business_tables(db, old_name, path.name, old_hash=old_hash)
 
     # 归档这条图的所有未处理 OCR 异常
     archived = db.execute(
@@ -332,7 +337,9 @@ def _migrate_renamed_record(
     )
 
 
-def _rename_in_business_tables(db: Session, old_name: str, new_name: str) -> int:
+def _rename_in_business_tables(
+    db: Session, old_name: str, new_name: str, *, old_hash: str | None = None
+) -> int:
     """把三张业务表里指向 `old_name` 的 `image_name` 改成 `new_name`。
 
     为什么三张表都要改：
@@ -352,10 +359,11 @@ def _rename_in_business_tables(db: Session, old_name: str, new_name: str) -> int
 
     total = 0
     for model in (ChargingOrder, FuelOrder, MonthlyReport):
+        stmt = update(model).where(model.image_name == old_name)
+        if old_hash:
+            stmt = stmt.where(or_(model.image_hash.is_(None), model.image_hash == old_hash))
         result = db.execute(
-            update(model)
-            .where(model.image_name == old_name)
-            .values(image_name=new_name, updated_at=now_local())
+            stmt.values(image_name=new_name, updated_at=now_local())
             .execution_options(synchronize_session=False)
         )
         total += result.rowcount or 0
@@ -380,6 +388,21 @@ def register_file(db: Session, kind: str, path: Path) -> tuple[ImageRecord | Non
             必须重新识别。返回 False 会被 `process_file` 当成
             "已存在的图、跳过"，那就又回到"改了名却没反应"的老问题。
     """
+    try:
+        if path.is_symlink():
+            logger.warning("拒绝处理符号链接：%s", path)
+            return None, False
+        stat_size = path.stat().st_size
+    except OSError:
+        return None, False
+    if stat_size <= 0 or stat_size > MAX_MONITOR_IMAGE_BYTES:
+        logger.warning("拒绝处理超大/空文件：%s (%s bytes)", path, stat_size)
+        return None, False
+    dims = image_dimensions(path)
+    if dims and dims[0] * dims[1] > MAX_MONITOR_IMAGE_PIXELS:
+        logger.warning("拒绝处理超大像素图片：%s (%sx%s)", path, dims[0], dims[1])
+        return None, False
+
     digest = file_hash_of(path)
     if digest is None:
         return None, False
@@ -907,7 +930,7 @@ def _iter_image_files(directory: Path) -> list[Path]:
         with os.scandir(directory) as entries:
             for entry in entries:
                 try:
-                    if not entry.is_file():
+                    if not entry.is_file(follow_symlinks=False):
                         continue
                 except OSError:
                     continue

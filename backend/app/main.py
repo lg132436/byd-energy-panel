@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import config, database
+from .body_limit import BodyLimitMiddleware
 from .version import APP_NAME, APP_VERSION
 from .models import MonthlyReport
 from .deps import get_db
@@ -241,6 +242,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(BodyLimitMiddleware)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -319,7 +321,6 @@ def create_app() -> FastAPI:
         now = datetime.now()
         return {
             "status": "ok" if db_ok else "degraded",
-            "database": str(config.DB_PATH),
             "database_exists": db_ok,
             "version": app.version,
             # 容器本地时间（TZ 决定），格式 YYYY-MM-DD HH:MM:SS
@@ -405,6 +406,11 @@ def _mount_frontend(app: FastAPI) -> None:
             if admin_file.exists():
                 return FileResponse(admin_file, headers=shell_headers)
             return HTMLResponse(_fallback_page(admin=True), status_code=200, headers=shell_headers)
+
+        # 不把构建产物中的 admin.html 当作固定匿名别名直出。
+        # 后台壳只能经当前自定义入口（含子路由）返回，避免“隐藏路径”被绕过。
+        if full_path.strip("/").lower() == "admin.html":
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
 
         candidate = (static_dir / full_path).resolve()
         if (

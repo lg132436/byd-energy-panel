@@ -166,7 +166,6 @@ ALLOWED_IMAGE_TYPES = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
     "image/webp": ".webp",
-    "image/svg+xml": ".svg",
 }
 
 
@@ -344,7 +343,7 @@ def update_settings(
             _set(session, KEY_ICON_VALUE, cleaned)
         else:
             # 判断是“预设字符”还是“上传文件名”
-            is_file = cleaned.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg"))
+            is_file = cleaned.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
 
             if is_file:
                 # 上传文件名：文件必须真的存在
@@ -371,7 +370,7 @@ def update_settings(
             current = _get(session, KEY_ICON_VALUE) or ""
             is_preset_image = parse_preset_image(current) is not None
             if not is_preset_image and not current.lower().endswith(
-                (".png", ".jpg", ".jpeg", ".webp", ".svg")
+                (".png", ".jpg", ".jpeg", ".webp")
             ):
                 _set(session, KEY_ICON_VALUE, DEFAULT_ICON_VALUE)
                 _set(session, KEY_ICON_KIND, "preset")
@@ -488,13 +487,8 @@ def save_icon_upload(
 
     suffix = ALLOWED_IMAGE_TYPES.get((content_type or "").split(";")[0].strip().lower())
     if suffix is None:
-        raise BrandError("图标只支持 PNG / JPEG / WebP / SVG")
-
-    # SVG 里不允许脚本，避免上传可执行内容
-    if suffix == ".svg":
-        lowered = data.lower()
-        if b"<script" in lowered or b"javascript:" in lowered or b"onload=" in lowered:
-            raise BrandError("SVG 中不允许脚本")
+        # 矢量图可携带 HTML/事件处理器，历史上字符串黑名单易被绕过；直接不接受。
+        raise BrandError("图标只支持 PNG / JPEG / WebP")
 
     config.ensure_dirs()
     logo_dir = _logo_dir()
@@ -584,12 +578,13 @@ def icon_file(session: Session) -> tuple[Path, str] | None:
             break
     if path is None:
         return None
+    if path.suffix.lower() == ".svg":
+        return None
     mime = {
         ".png": "image/png",
         ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg",
         ".webp": "image/webp",
-        ".svg": "image/svg+xml",
     }.get(path.suffix.lower(), "application/octet-stream")
     return path, mime
 
@@ -683,12 +678,13 @@ def icon_file_by_name(name: str) -> tuple[Path, str] | None:
     if path is None:
         return None
 
+    if path.suffix.lower() == ".svg":
+        return None
     mime = {
         ".png": "image/png",
         ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg",
         ".webp": "image/webp",
-        ".svg": "image/svg+xml",
     }.get(path.suffix.lower(), "application/octet-stream")
     return path, mime
 

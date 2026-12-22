@@ -348,7 +348,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh, Download } from "@element-plus/icons-vue";
 
-import { chargingApi, dataApi, fuelApi, monthlyApi, releaseBlobUrl, transactionsApi } from "@/api";
+import { chargingApi, dataApi, fuelApi, monthlyApi, releaseBlobUrl, setAdminToken, transactionsApi } from "@/api";
 import { fmtBytes, fmtDateTime } from "@/utils/format";
 
 const overview = ref({});
@@ -691,14 +691,37 @@ async function restoreBackup(row) {
   } catch {
     return;
   }
+  let adminPassword = "";
+  try {
+    const answer = await ElMessageBox.prompt(
+      "请输入当前管理员密码，确认执行数据库恢复。",
+      "管理员密码验证",
+      {
+        inputType: "password",
+        inputPlaceholder: "当前管理员密码",
+        confirmButtonText: "验证并继续",
+        cancelButtonText: "取消",
+        closeOnClickModal: false,
+      },
+    );
+    adminPassword = String(answer.value || "");
+  } catch {
+    return;
+  }
+  if (!adminPassword) {
+    ElMessage.warning("请输入当前管理员密码");
+    return;
+  }
   restoring.value = true;
   try {
-    const result = await dataApi.restore(row.name);
+    const result = await dataApi.restore(row.name, adminPassword);
     ElMessage.success(
       `恢复完成：${result.restored}，完整性 ${result.verified?.integrity ?? ""}` +
         (result.pre_restore_backup ? `；恢复前已备份为 ${result.pre_restore_backup.name}` : ""),
     );
-    await loadAll();
+    // 服务端恢复成功后会撤销全部管理员令牌；清理本地状态并回到登录页。
+    setAdminToken("");
+    window.setTimeout(() => window.location.reload(), 500);
   } catch (error) {
     ElMessage.error(error.message);
   } finally {
@@ -716,11 +739,33 @@ async function onUpload(file) {
   } catch {
     return false;
   }
+  let adminPassword = "";
+  try {
+    const answer = await ElMessageBox.prompt(
+      "请输入当前管理员密码，确认用上传文件恢复数据库。",
+      "管理员密码验证",
+      {
+        inputType: "password",
+        inputPlaceholder: "当前管理员密码",
+        confirmButtonText: "验证并继续",
+        cancelButtonText: "取消",
+        closeOnClickModal: false,
+      },
+    );
+    adminPassword = String(answer.value || "");
+  } catch {
+    return false;
+  }
+  if (!adminPassword) {
+    ElMessage.warning("请输入当前管理员密码");
+    return false;
+  }
   restoring.value = true;
   try {
-    const result = await dataApi.restoreUpload(file);
+    const result = await dataApi.restoreUpload(file, adminPassword);
     ElMessage.success(`恢复完成，完整性 ${result.verified?.integrity ?? ""}`);
-    await loadAll();
+    setAdminToken("");
+    window.setTimeout(() => window.location.reload(), 500);
   } catch (error) {
     ElMessage.error(error.message);
   } finally {

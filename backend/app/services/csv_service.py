@@ -19,7 +19,12 @@ def _escape(value: object) -> str:
         # 去掉浮点噪声，保留有效小数
         text = f"{value:.6f}".rstrip("0").rstrip(".")
         return text or "0"
-    return str(value)
+    text = str(value)
+    # CSV 引号只保证语法，不阻止 Excel/WPS 把 = + - @ 开头内容当公式执行。
+    stripped = text.lstrip(" \t\r\n")
+    if text.startswith(("\t", "\r")) or stripped.startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
 
 
 def format_datetime(value: object) -> str:

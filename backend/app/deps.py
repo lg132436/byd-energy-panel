@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import date, datetime, time
 
-from fastapi import Query
+from fastapi import HTTPException, Query
 from sqlalchemy.orm import Session
 
 from .database import get_session_factory
@@ -63,11 +63,17 @@ def parse_date_start(value: str | None) -> datetime | None:
     """把 YYYY-MM-DD 解析为当天 00:00:00。"""
     if not value:
         return None
-    return datetime.combine(date.fromisoformat(value), time.min)
+    try:
+        return datetime.combine(date.fromisoformat(value), time.min)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="日期格式应为 YYYY-MM-DD") from exc
 
 
 def parse_date_end(value: str | None) -> datetime | None:
     """把 YYYY-MM-DD 解析为当天 23:59:59，保证区间包含当天全部记录。"""
     if not value:
         return None
-    return datetime.combine(date.fromisoformat(value), time(23, 59, 59, 999999))
+    try:
+        return datetime.combine(date.fromisoformat(value), time(23, 59, 59, 999999))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="日期格式应为 YYYY-MM-DD") from exc

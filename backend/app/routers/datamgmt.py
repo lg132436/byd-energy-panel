@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -14,11 +14,17 @@ from sqlalchemy.orm import Session
 from .. import config
 from ..deps import get_db
 from .admin import require_admin
-from ..services import audit_log, auto_backup, backup_service, runtime_logs
+from ..services import admin_auth, audit_log, auto_backup, backup_service, runtime_logs
 from ..services.backup_service import BackupError
 from ..services.runtime_logs import LogFileError
 
 router = APIRouter(prefix="/api/data", tags=["数据管理"], dependencies=[Depends(require_admin)])
+
+
+def _require_current_admin_password(db: Session, password: str | None) -> None:
+    """恢复数据库前重新验证当前管理员口令，避免仅凭短期令牌改掉持久化凭据。"""
+    if not password or not admin_auth.password_matches(db, password):
+        raise HTTPException(status_code=403, detail="管理员密码验证失败")
 
 
 class AutoBackupSettingsUpdate(BaseModel):
@@ -163,7 +169,12 @@ def delete_backup(name: str):
 
 
 @router.post("/restore/{name}", summary="用备份恢复数据库（恢复前自动备份当前库）")
-def restore_backup(name: str):
+def restore_backup(
+    name: str,
+    x_admin_password: str = Header(default="", alias="X-Admin-Password"),
+    db: Session = Depends(get_db),
+):
+    _require_current_admin_password(db, x_admin_password)
     try:
         return backup_service.restore_backup(name)
     except BackupError as exc:
@@ -171,7 +182,13 @@ def restore_backup(name: str):
 
 
 @router.put("/restore", summary="上传数据库文件并恢复（请求体为原始二进制）")
-async def restore_upload(request: Request):
+async def restore_upload(
+    request: Request,
+    x_admin_password: str = Header(default="", alias="X-Admin-Password"),
+    db: Session = Depends(get_db),
+):
+    # 先在读文件到内存之前完成口令复核。
+    _require_current_admin_password(db, x_admin_password)
     data = await request.body()
     try:
         return backup_service.restore_from_bytes(data)

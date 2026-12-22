@@ -29,11 +29,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..models import ChargingOrder, FuelOrder, ImageRecord, MonthlyReport
 from . import watch_settings
+from .image_store import originals_dir, safe_subpath_under
 from .timeutil import now_local
 
 #: 业务类型 → 中文名（错误提示用）
@@ -94,9 +95,20 @@ def resolve_path(session: Session, biz: str, image_name: str | None) -> Path | N
         base = watch_settings.get_path(session, kind)
     except Exception:  # noqa: BLE001 - 配置读不到就不给路径
         return None
-    if not base:
-        return None
-    return Path(base) / image_name
+    bases: list[Path] = []
+    if base:
+        bases.append(Path(base))
+    bases.append(originals_dir())
+    first: Path | None = None
+    for root in bases:
+        candidate = safe_subpath_under(root, image_name)
+        if candidate is None:
+            continue
+        if first is None:
+            first = candidate
+        if candidate.is_file():
+            return candidate
+    return first
 
 
 def image_exists(session: Session, biz: str, image_name: str | None) -> bool:
@@ -290,6 +302,31 @@ def hash_used_by(session: Session, image_hash: str | None) -> list[tuple[str, in
             select(model.id).where(model.image_hash == image_hash)
         ).scalars().all()
         for rid in rows:
+            out.append((label, rid))
+    return out
+
+
+def records_referencing(
+    session: Session, image_name: str | None, image_hash: str | None
+) -> list[tuple[str, int]]:
+    """返回仍引用该图片的记录；文件名或内容哈希任一命中都算引用。"""
+    from ..models import ChargingOrder, FuelOrder, MonthlyReport
+
+    labels = {
+        ChargingOrder: "充电记录",
+        FuelOrder: "加油记录",
+        MonthlyReport: "月报",
+    }
+    out: list[tuple[str, int]] = []
+    for model, label in labels.items():
+        cond = []
+        if image_name:
+            cond.append(model.image_name == image_name)
+        if image_hash:
+            cond.append(model.image_hash == image_hash)
+        if not cond:
+            continue
+        for rid in session.execute(select(model.id).where(or_(*cond))).scalars().all():
             out.append((label, rid))
     return out
 

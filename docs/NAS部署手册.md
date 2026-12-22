@@ -1,6 +1,6 @@
 # 群晖 NAS 部署指南（Container Manager）
 
-官方镜像：`ghcr.io/lg132436/byd-energy-panel:latest`（`linux/amd64`；`:2.1` 也随主分支构建滚动更新）。
+官方镜像：`ghcr.io/lg132436/byd-energy-panel:2.1`（`linux/amd64`，固定到已审阅的发布 tag；生产可直接固定到镜像 digest）。
 普通安装**不需要上传源码、不需要本地构建，也不需要 SSH**。完整 `docker-compose.yml` 与 `.env` 内容见 [README.md](../README.md) 的「Docker Compose 安装」。
 
 ## 一、准备部署目录
@@ -52,7 +52,7 @@ compose 使用以下挂载：
 ## 五、升级
 
 1. 升级前先在后台「数据管理」点「立即备份」，并保留部署目录的 `./data`。
-2. 保持 `docker-compose.yml` 的 `:latest` 不变，重新拉取最新镜像。
+2. 查看新版本变更后，将 `docker-compose.yml` 中的镜像更新为您审阅过的发布 tag 或 digest，再拉取。
 3. 在 Container Manager 的项目里停止项目，重新执行项目的构建/启动操作（让系统拉取最新镜像）；不同 DSM 版本菜单名称可能略有不同。
 4. 如果用本机 Docker Compose 命令升级，在部署目录执行：
 

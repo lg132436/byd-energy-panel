@@ -15,12 +15,13 @@
 # 维护者从源码构建（会叠加 docker-compose.build.yml）：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 #
-# 镜像：ghcr.io/lg132436/byd-energy-panel:latest （linux/amd64，随 main 最新构建更新）
+# 镜像：ghcr.io/lg132436/byd-energy-panel:2.1 （linux/amd64，固定到已审阅发布 tag）
 
 services:
   # 服务名（compose 内部标识，也是日志前缀）
   byd-energy-panel:
-    image: ghcr.io/lg132436/byd-energy-panel:latest
+    # 固定到已审阅的发布 tag；main 分支构建只推 sha-* / edge，不再覆盖这个 tag。
+    image: ghcr.io/lg132436/byd-energy-panel:2.1
     pull_policy: missing
     container_name: byd-energy-panel
     restart: unless-stopped
@@ -48,6 +49,8 @@ services:
       BYD_ADMIN_PATH: ${BYD_ADMIN_PATH:-admin}
       # 更新检测：GitHub 仓库 owner/repo；公开仓库无需 token
       BYD_UPDATE_REPO: ${BYD_UPDATE_REPO:-lg132436/byd-energy-panel}
+      # AI 外部接口主机白名单（只允许 HTTPS；需要其它供应商时显式添加）
+      BYD_AI_ALLOWED_HOSTS: ${BYD_AI_ALLOWED_HOSTS:-api.deepseek.com}
 
     volumes:
       # 数据目录（库、备份、日志、上传文件都在这里，容器重建不丢）
@@ -64,6 +67,24 @@ services:
       timeout: 5s
       start_period: 5s
       retries: 3
+
+    # 纵深加固：应用以 root 入口对齐 /data 属主后 setpriv 降权，因此保留执行
+    # setpriv/chown 所需的最小能力；其余能力全部丢弃，禁止再提权。
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1536m
+    stop_grace_period: 20s
 
     logging:
       driver: json-file

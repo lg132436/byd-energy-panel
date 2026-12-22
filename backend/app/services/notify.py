@@ -109,7 +109,15 @@ ADMIN_ONLY_CATEGORIES = frozenset({
     CATEGORY_WATCH_DIR,
     # 引擎没装只有管理员能解决（去系统设置装），前台看了也做不了什么
     CATEGORY_WATCH_ENGINE_MISSING,
+    # 以下类别可能含站名、原图名、服务器路径或异常原文，仅后台可见。
+    "ingest_success",
+    "soc_corrected",
+    "ocr_parse_failed",
 })
+
+#: 当前前台通知接口只允许这两类不含个人/文件系统信息的类别。
+#: 用白名单而不是只维护黑名单，避免以后新增类别默认暴露给匿名访客。
+FRONT_VISIBLE_CATEGORIES = frozenset({CATEGORY_HISTORY_MIGRATION, CATEGORY_SYSTEM})
 
 
 #: 「OCR 异常管理」专管的类别（与 routers/ocr.py 的 OCR_ISSUE_CATEGORIES 必须一致）。
@@ -156,9 +164,7 @@ def front_visible_filter():
       1. 排除仅后台提醒与后台专管类别（月度待结算 / 监控目录 / OCR 异常）
       2. 排除 OCR 异常管理专管的 9 类（用户 2026-11-18）
     """
-    return Notification.category.not_in(
-        sorted(ADMIN_ONLY_CATEGORIES)
-    ) & Notification.category.not_in(sorted(OCR_ONLY_CATEGORIES))
+    return Notification.category.in_(sorted(FRONT_VISIBLE_CATEGORIES))
 
 
 def create(

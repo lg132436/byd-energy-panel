@@ -13,6 +13,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +22,9 @@ from .. import config
 from ..services.timeutil import now_local
 
 logger = logging.getLogger("byd-energy-panel")
+
+#: 同进程内串行化备份创建和恢复，防止自动备份/并发恢复在写入中途读到半个库。
+_db_lock = threading.RLock()
 
 REQUIRED_TABLES = {"charging_orders", "fuel_orders", "monthly_reports"}
 MAX_UPLOAD_BYTES = 512 * 1024 * 1024  # 512MB
@@ -132,7 +136,7 @@ def _timestamp() -> str:
     return now_local().strftime("%Y%m%d-%H%M%S")
 
 
-def create_backup(prefix: str = MANUAL_BACKUP_PREFIX, note: str | None = None) -> dict:
+def _create_backup_locked(prefix: str = MANUAL_BACKUP_PREFIX, note: str | None = None) -> dict:
     """把当前数据库复制一份到备份目录（使用 SQLite 在线备份 API，保证一致性）。"""
     config.ensure_dirs()
     source = config.DB_PATH
@@ -146,6 +150,10 @@ def create_backup(prefix: str = MANUAL_BACKUP_PREFIX, note: str | None = None) -
 
     with contextlib.closing(sqlite3.connect(source)) as src, contextlib.closing(sqlite3.connect(target)) as dst:
         src.backup(dst)
+    try:
+        target.chmod(0o600)
+    except OSError:
+        pass
 
     return {
         "name": target.name,
@@ -154,6 +162,11 @@ def create_backup(prefix: str = MANUAL_BACKUP_PREFIX, note: str | None = None) -
         "created_at": now_local().isoformat(),
         "note": note,
     }
+
+
+def create_backup(prefix: str = MANUAL_BACKUP_PREFIX, note: str | None = None) -> dict:
+    with _db_lock:
+        return _create_backup_locked(prefix, note)
 
 
 def list_backups() -> list[dict]:
@@ -263,7 +276,30 @@ def _restore_into_existing(source: Path) -> None:
         src.backup(dst)
 
 
-def restore_backup(name: str) -> dict:
+def _snapshot_admin_credential() -> str | None:
+    """恢复前记录当前管理员口令哈希状态（None 表示当前走 env 种子/未配置）。"""
+    from .. import database
+    from . import admin_auth
+
+    with database.session_scope() as session:
+        return admin_auth.stored_hash(session)
+
+
+def _preserve_admin_credential(previous_hash: str | None) -> None:
+    """恢复业务数据后保留当前管理员凭据，不能让旧备份中的口令哈希接管账号。"""
+    from .. import database
+    from . import admin_auth, settings_store
+
+    with database.session_scope() as session:
+        if previous_hash:
+            settings_store.set(session, admin_auth.PASSWORD_HASH_KEY, previous_hash)
+        else:
+            # 当前没有库内哈希：恢复库中可能带来旧哈希，必须删除，继续以当前 env 种子或“未启用”为准。
+            settings_store.delete(session, admin_auth.PASSWORD_HASH_KEY)
+    admin_auth.revoke_all_sessions()
+
+
+def _restore_backup_locked(name: str) -> dict:
     """用备份恢复当前数据库。恢复前自动备份当前库，恢复后做完整性检查。"""
     source = resolve_backup(name)
     inspect_database(source)  # 先确认备份本身可用
@@ -274,6 +310,7 @@ def restore_backup(name: str) -> dict:
 
     from .. import database
 
+    previous_admin_hash = _snapshot_admin_credential()
     try:
         _restore_into_existing(source)
     except (sqlite3.DatabaseError, OSError) as exc:
@@ -285,6 +322,7 @@ def restore_backup(name: str) -> dict:
     # 断开旧连接，让后续请求读取恢复后的数据
     database.reset_global_engine()
     database.init_db()
+    _preserve_admin_credential(previous_admin_hash)
 
     return {
         "restored": name,
@@ -293,7 +331,12 @@ def restore_backup(name: str) -> dict:
     }
 
 
-def restore_from_bytes(data: bytes, filename: str | None = None) -> dict:
+def restore_backup(name: str) -> dict:
+    with _db_lock:
+        return _restore_backup_locked(name)
+
+
+def _restore_from_bytes_locked(data: bytes, filename: str | None = None) -> dict:
     """从上传的字节恢复。请求体为原始二进制，避免引入 multipart 依赖。
 
     上传内容先落到备份目录做校验（校验通过后它本身就是一份可用备份），
@@ -308,6 +351,10 @@ def restore_from_bytes(data: bytes, filename: str | None = None) -> dict:
     incoming = config.BACKUP_DIR / f"{UPLOAD_PREFIX}-{_timestamp()}.db"
     incoming.write_bytes(data)
     try:
+        incoming.chmod(0o600)
+    except OSError:
+        pass
+    try:
         inspect_database(incoming)
     except BackupError:
         incoming.unlink(missing_ok=True)
@@ -315,6 +362,11 @@ def restore_from_bytes(data: bytes, filename: str | None = None) -> dict:
     result = restore_backup(incoming.name)
     result["uploaded_name"] = filename
     return result
+
+
+def restore_from_bytes(data: bytes, filename: str | None = None) -> dict:
+    with _db_lock:
+        return _restore_from_bytes_locked(data, filename)
 
 
 def cleanup_orphan_temp_files() -> list[str]:

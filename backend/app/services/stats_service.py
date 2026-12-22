@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from ..models import ChargingOrder, FuelOrder, MonthlyReport
 from .timeutil import month_label, parse_month
@@ -68,8 +68,6 @@ class DetailPoint:
     soc: str | None
     soc_s: float | None
     soc_e: float | None
-    note: str | None
-    raw: str | None
 
 
 @dataclass
@@ -115,8 +113,6 @@ def charge_to_detail(order: ChargingOrder) -> DetailPoint:
         soc=soc,
         soc_s=_n(order.start_soc),
         soc_e=_n(order.end_soc),
-        note=order.note,
-        raw=order.ocr_data,
     )
 
 
@@ -145,8 +141,6 @@ def fuel_to_detail(order: FuelOrder) -> DetailPoint:
         soc=None,
         soc_s=None,
         soc_e=None,
-        note=order.note,
-        raw=order.ocr_data,
     )
 
 
@@ -223,8 +217,25 @@ def load_overview(session: Session) -> Overview:
     monthly_points = [monthly_to_point(record) for record in monthly]
     monthly_by_key = {point.key: point for point in monthly_points}
 
-    charge_details = [charge_to_detail(order) for order in session.execute(select(ChargingOrder)).scalars()]
-    fuel_details = [fuel_to_detail(order) for order in session.execute(select(FuelOrder)).scalars()]
+    # 统计计算不需要备注和 OCR 原文；不要为了图表把私密字段/全文读入内存。
+    charge_details = [
+        charge_to_detail(order)
+        for order in session.execute(
+            select(ChargingOrder).options(
+                defer(ChargingOrder.note, raiseload=True),
+                defer(ChargingOrder.ocr_data, raiseload=True),
+            )
+        ).scalars()
+    ]
+    fuel_details = [
+        fuel_to_detail(order)
+        for order in session.execute(
+            select(FuelOrder).options(
+                defer(FuelOrder.note, raiseload=True),
+                defer(FuelOrder.ocr_data, raiseload=True),
+            )
+        ).scalars()
+    ]
 
     detail_by_month: dict[str, list[DetailPoint]] = {}
     for item in charge_details + fuel_details:
@@ -489,7 +500,6 @@ def _chart_scatter(details: list[DetailPoint]) -> dict:
             "ts": item.ts,
             "amount": item.amount,
             "soc": item.soc,
-            "note": item.note,
         }
         for item in details
         if item.type == "充电" and item.qty is not None and item.minutes is not None and item.price is not None

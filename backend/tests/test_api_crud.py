@@ -762,10 +762,15 @@ def test_backup_restore_cycle(admin_client):
     assert admin_client.get(f"/api/charging/{item['id']}").json()["total_amount"] == pytest.approx(999.99)
 
     # 3. 恢复
-    result = admin_client.post(f"/api/data/restore/{name}").json()
+    restore_headers = {"X-Admin-Password": "test-admin-pass-2026"}
+    result = admin_client.post(f"/api/data/restore/{name}", headers=restore_headers).json()
     assert result["restored"] == name
     assert result["verified"]["integrity"] == "ok"
     assert result["pre_restore_backup"] is not None
+    # 恢复成功会撤销全部管理员令牌，必须重新登录。
+    relogin = admin_client.post("/api/admin/login", json={"password": "test-admin-pass-2026"})
+    assert relogin.status_code == 200
+    admin_client.headers["X-Admin-Token"] = relogin.json()["token"]
 
     # 4. 数值回到备份点
     restored = admin_client.get(f"/api/charging/{item['id']}").json()
@@ -848,7 +853,10 @@ def test_restore_rejects_broken_file(admin_client):
 
     config.BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     (config.BACKUP_DIR / "broken.db").write_bytes(b"not a database")
-    response = admin_client.post("/api/data/restore/broken.db")
+    response = admin_client.post(
+        "/api/data/restore/broken.db",
+        headers={"X-Admin-Password": "test-admin-pass-2026"},
+    )
     assert response.status_code == 400
     assert "SQLite" in response.json()["detail"] or "有效" in response.json()["detail"]
     # 原库仍然可用
@@ -863,13 +871,19 @@ def test_restore_upload_bytes(admin_client):
     from app import config
 
     data = (pathlib.Path(config.BACKUP_DIR) / backup["name"]).read_bytes()
-    response = admin_client.put("/api/data/restore", content=data)
+    response = admin_client.put(
+        "/api/data/restore", content=data,
+        headers={"X-Admin-Password": "test-admin-pass-2026"},
+    )
     assert response.status_code == 200
     assert response.json()["verified"]["integrity"] == "ok"
 
 
 def test_restore_upload_rejects_empty(admin_client):
-    assert admin_client.put("/api/data/restore", content=b"").status_code == 400
+    assert admin_client.put(
+        "/api/data/restore", content=b"",
+        headers={"X-Admin-Password": "test-admin-pass-2026"},
+    ).status_code == 400
 
 
 # --------------------------------------------------------------------------
@@ -1511,12 +1525,15 @@ def test_env_seed_does_not_override_saved_password(client):
 # --------------------------------------------------------------------------
 
 
-def test_admin_config_is_public(client):
+def test_admin_config_is_public_without_leaking_admin_path(client):
     body = client.get("/api/admin/config").json()
-    assert body["admin_path"] == "admin"
-    assert body["url"] == "/admin"
+    assert "admin_path" not in body and "url" not in body
     assert body["enabled"] is True
     assert body["brand"]["title"] == "BYD车辆能耗与费用面板"
+    token = client.post("/api/admin/login", json={"password": "test-admin-pass-2026"}).json()["token"]
+    admin_body = client.get("/api/admin/config", headers={"X-Admin-Token": token}).json()
+    assert admin_body["admin_path"] == "admin"
+    assert admin_body["url"] == "/admin"
 
 
 def test_admin_path_default_serves_admin_app(client):
@@ -1582,7 +1599,7 @@ def test_admin_path_survives_restart(client):
 
     admin_auth.reset_for_tests()
     with TestClient(create_app()) as fresh:
-        assert fresh.get("/api/admin/config").json()["admin_path"] == "restart-check"
+        assert "admin_path" not in fresh.get("/api/admin/config").json()
         assert "管理后台" in fresh.get("/restart-check").text
 
 

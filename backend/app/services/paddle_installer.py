@@ -29,6 +29,7 @@ Docker 运行用户是 `byd`（uid 1000），往系统 site-packages 写需要 r
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -39,7 +40,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .. import config
 from . import paddle_engine
@@ -92,6 +93,19 @@ MODEL_BASE_URL = (
 REQUIRED_MODELS: tuple[str, ...] = (paddle_engine.DET_MODEL, paddle_engine.REC_MODEL)
 #: 模型 tar 的完整名（下载时带 _infer 后缀）
 MODEL_TAR_SUFFIX = "_infer.tar"
+#: 官方模型文件的固定摘要/大小（2026-12-22 从官方 URL 下载后计算）。
+#: 升级模型版本时必须同步更新；摘要不匹配的下载会被删除并报错。
+MODEL_SHA256: dict[str, str] = {
+    "PP-OCRv6_medium_det": "144d0621e059566e5086e228829171591c144c2deb07b2dad4962214fbabfcf7",
+    "PP-OCRv6_medium_rec": "4eecc1c6a4623765042e6fc15446da0da110b7d875b6b72b2d351d2b2dbd4da6",
+}
+MODEL_SIZES: dict[str, int] = {
+    "PP-OCRv6_medium_det": 62279680,
+    "PP-OCRv6_medium_rec": 76851200,
+}
+PLAN_SECURITY_VERSION = 2
+MAX_INSTALLER_EXTRACT_BYTES = 2 * 1024 * 1024 * 1024
+MAX_INSTALLER_MEMBERS = 20000
 
 #: 进度阶段
 PHASE_IDLE = "idle"
@@ -357,7 +371,34 @@ def status(data_dir: Path | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _fetch(url: str, dest: Path, on_progress=None, *, retries: int = 30) -> bool:
+def _file_digest(path: Path) -> str | None:
+    try:
+        digest = hashlib.sha256()
+        with path.open("rb") as fh:
+            while True:
+                block = fh.read(1024 * 1024)
+                if not block:
+                    break
+                digest.update(block)
+        return digest.hexdigest()
+    except OSError:
+        return None
+
+
+def _file_matches(path: Path, sha256: str | None, size: int | None = None) -> bool:
+    if not sha256 or not path.is_file():
+        return False
+    if size is not None and path.stat().st_size != size:
+        return False
+    return _file_digest(path) == sha256.lower()
+
+
+class _IntegrityError(RuntimeError):
+    pass
+
+
+def _fetch(url: str, dest: Path, on_progress=None, *, sha256: str | None = None,
+           expected_size: int | None = None, retries: int = 30) -> bool:
     """带断点续传的下载。已存在且大小一致则跳过。
 
     为什么重试 30 次而不是 5 次（`代码实测`）：
@@ -371,7 +412,14 @@ def _fetch(url: str, dest: Path, on_progress=None, *, retries: int = 30) -> bool
 
     每次请求超时 60 秒而不是 120 秒：卡住的连接早点放弃、多续一轮更快。
     """
+    if not sha256 or len(sha256) != 64:
+        logger.error("拒绝下载：缺少固定的 SHA256 摘要（%s）", url)
+        return False
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if _file_matches(dest, sha256, expected_size):
+        return True
+    if dest.exists() and expected_size and dest.stat().st_size >= expected_size:
+        dest.unlink(missing_ok=True)
     for attempt in range(retries):
         have = dest.stat().st_size if dest.exists() else 0
         headers = dict(_USER_AGENT)
@@ -380,6 +428,11 @@ def _fetch(url: str, dest: Path, on_progress=None, *, retries: int = 30) -> bool
         try:
             request = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(request, timeout=60) as response:
+                status = getattr(response, "status", 200)
+                # 服务器忽略 Range 并返回 200 时必须覆盖写入，不能把整包追加到旧字节后。
+                if have and status != 206:
+                    dest.unlink(missing_ok=True)
+                    have = 0
                 total = int(response.headers.get("Content-Length") or 0) + have
                 mode = "ab" if have else "wb"
                 with dest.open(mode) as fh:
@@ -389,14 +442,33 @@ def _fetch(url: str, dest: Path, on_progress=None, *, retries: int = 30) -> bool
                             break
                         fh.write(block)
                         have += len(block)
+                        if expected_size and have > expected_size:
+                            raise _IntegrityError(f"下载超过预期大小 {expected_size} 字节")
                         if on_progress:
                             on_progress(len(block), have, total)
-            if total and dest.stat().st_size >= total:
+            actual_size = dest.stat().st_size
+            if expected_size and actual_size > expected_size:
+                raise _IntegrityError(f"文件大小不符：期望 {expected_size}，实际 {actual_size}")
+            if expected_size and actual_size < expected_size:
+                # 保留已经收到的字节，下轮带 Range 续传；最终仍会校验 SHA256。
+                time.sleep(1.0 + min(attempt, 5))
+                continue
+            if not expected_size and total and actual_size < total:
+                time.sleep(1.0 + min(attempt, 5))
+                continue
+            if _file_matches(dest, sha256, expected_size):
                 return True
+            raise _IntegrityError("SHA256 完整性校验失败")
         except urllib.error.HTTPError as exc:
             if exc.code == 416:      # 已经下完（Range 越界）
-                return True
+                if _file_matches(dest, sha256, expected_size):
+                    return True
+                dest.unlink(missing_ok=True)
             logger.warning("下载失败（HTTP %s，第 %s 次）：%s", exc.code, attempt + 1, url)
+        except _IntegrityError as exc:
+            logger.warning("下载完整性校验失败：%s（%s）", exc, url)
+            dest.unlink(missing_ok=True)
+            return False
         except Exception as exc:  # noqa: BLE001 - 网络问题都重试
             logger.warning("下载中断（第 %s 次）：%s — %s", attempt + 1, url, exc)
         time.sleep(1.0 + min(attempt, 5))
@@ -410,6 +482,17 @@ def _head_size(url: str) -> int | None:
             return int(response.headers.get("Content-Length") or 0) or None
     except Exception:  # noqa: BLE001
         return None
+
+
+def _download_item(url: str, dest: Path, on_progress, item: dict) -> bool:
+    """按 plan 中固定的摘要/大小下载；缺失摘要时不走不可校验的旧路径。"""
+    sha = str(item.get("sha256") or "")
+    if sha:
+        return _fetch(
+            url, dest, on_progress, sha256=sha,
+            expected_size=item.get("expected_size") or item.get("size") or None,
+        )
+    return _fetch(url, dest, on_progress)
 
 
 def _read_json(url: str, *, retries: int = 4) -> dict | None:
@@ -499,6 +582,7 @@ def _pick_from_meta(
         "filename": chosen["filename"],
         "url": chosen["url"],
         "size": chosen.get("size") or 0,
+        "sha256": (chosen.get("digests") or {}).get("sha256") or "",
     }
 
 
@@ -804,7 +888,10 @@ def _load_cached_plan(data_dir: Path | None = None, *, max_age_hours: int = 24) 
         age = time.time() - path.stat().st_mtime
         if age > max_age_hours * 3600:
             return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("security_version") != PLAN_SECURITY_VERSION:
+            return None
+        return data
     except (OSError, ValueError):
         return None
 
@@ -959,9 +1046,16 @@ def resolve_plan(
     for model in REQUIRED_MODELS:
         url = f"{MODEL_BASE_URL}{model}{MODEL_TAR_SUFFIX}"
         size = _head_size(url) or 0
-        plan["models"].append({"model": model, "url": url, "size": size})
+        plan["models"].append({
+            "model": model,
+            "url": url,
+            "size": size,
+            "expected_size": MODEL_SIZES.get(model),
+            "sha256": MODEL_SHA256.get(model, ""),
+        })
         plan["total_bytes"] += size
 
+    plan["security_version"] = PLAN_SECURITY_VERSION
     if not any(w.get("error") for w in plan["wheels"]):
         _save_cached_plan(plan, data_dir)
     return plan
@@ -986,6 +1080,21 @@ def _install_wheel(whl: Path, target: Path) -> bool:
     staging.mkdir(parents=True, exist_ok=True)
     try:
         with zipfile.ZipFile(whl) as archive:
+            members = archive.infolist()
+            if len(members) > MAX_INSTALLER_MEMBERS:
+                raise ValueError("wheel 成员数量超过安全上限")
+            total = 0
+            for info in members:
+                if info.is_dir():
+                    continue
+                parts = PurePosixPath(info.filename).parts
+                if info.filename.startswith(("/", "\\")) or ".." in parts:
+                    raise ValueError("wheel 含不安全路径")
+                if ((info.external_attr >> 16) & 0o170000) == 0o120000:
+                    raise ValueError("wheel 不允许包含符号链接")
+                total += info.file_size
+                if total > MAX_INSTALLER_EXTRACT_BYTES:
+                    raise ValueError("wheel 解压总量超过安全上限")
             archive.extractall(staging)
         target.mkdir(parents=True, exist_ok=True)
         for entry in staging.iterdir():
@@ -1013,14 +1122,32 @@ def _install_model(tar_path: Path, destination: Path) -> bool:
         shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True, exist_ok=True)
     try:
+        staging_resolved = staging.resolve()
+        extracted = 0
         with tarfile.open(tar_path) as tar:
-            for member in tar.getmembers():
-                if member.isdir():
+            members = tar.getmembers()
+            if len(members) > MAX_INSTALLER_MEMBERS:
+                raise ValueError("模型 tar 成员数量超过安全上限")
+            for member in members:
+                # 只接受普通文件；拒绝目录（会随后创建）、符号/硬链接、设备等。
+                if not member.isreg():
                     continue
-                name = member.name.split("/", 1)[-1] if "/" in member.name else member.name
-                if not name:
+                raw_name = member.name.replace("\\", "/")
+                if raw_name.startswith("/") or "\x00" in raw_name:
+                    raise ValueError(f"模型 tar 含绝对路径：{member.name!r}")
+                parts = [p for p in raw_name.split("/") if p not in ("", ".")]
+                if not parts or any(p == ".." for p in parts):
+                    raise ValueError(f"模型 tar 含路径穿越：{member.name!r}")
+                # tar 通常带一个顶层目录；剥掉它之后仍必须全部留在 staging 内。
+                rel_parts = parts[1:] if len(parts) > 1 else parts
+                if not rel_parts:
                     continue
-                out = staging / name
+                extracted += member.size
+                if extracted > MAX_INSTALLER_EXTRACT_BYTES:
+                    raise ValueError("模型解压总量超过安全上限")
+                out = (staging_resolved / Path(*rel_parts)).resolve()
+                if staging_resolved not in out.parents:
+                    raise ValueError(f"模型 tar 成员逃出目标目录：{member.name!r}")
                 out.parent.mkdir(parents=True, exist_ok=True)
                 source = tar.extractfile(member)
                 if source is None:
@@ -1279,12 +1406,14 @@ def install_blocking(data_dir: Path | None = None) -> dict:
         _state.message = f"下载依赖 {index}/{len(wheels)}：{item['filename']}"
         file_base["value"] = _state.bytes_done
         destination = whl_dir / item["filename"]
-        if destination.exists() and item["size"] and destination.stat().st_size == item["size"]:
+        if destination.exists() and _file_matches(
+            destination, item.get("sha256"), item.get("size") or None
+        ):
             _state.add_log(f"{item['filename']} 已存在，跳过下载")
             _state.bytes_done = file_base["value"] + item["size"]
             _state.completed += 1
             continue
-        ok = _fetch(item["url"], destination, on_progress)
+        ok = _download_item(item["url"], destination, on_progress, item)
         if not ok:
             _state.phase = PHASE_ERROR
             _state.error = f"下载失败：{item['filename']}（可重试，已下载的部分会保留）"
@@ -1317,11 +1446,13 @@ def install_blocking(data_dir: Path | None = None) -> dict:
         _state.message = f"下载模型 {index}/{len(plan['models'])}：{item['model']}"
         file_base["value"] = _state.bytes_done
         destination = mdl_dir / f"{item['model']}{MODEL_TAR_SUFFIX}"
-        if destination.exists() and item["size"] and destination.stat().st_size == item["size"]:
+        if destination.exists() and _file_matches(
+            destination, item.get("sha256"), item.get("expected_size") or item.get("size") or None
+        ):
             _state.add_log(f"{item['model']} 已存在，跳过下载")
             _state.bytes_done = file_base["value"] + item["size"]
         else:
-            if not _fetch(item["url"], destination, on_progress):
+            if not _download_item(item["url"], destination, on_progress, item):
                 _state.phase = PHASE_ERROR
                 _state.error = f"模型下载失败：{item['model']}"
                 _state.message = _state.error

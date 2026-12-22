@@ -12,8 +12,8 @@ const http = axios.create({
  */
 const TOKEN_KEY = "byd-admin-token";
 
-/** 这两个接口本来就不需要令牌（登录前就要能调） */
-const PUBLIC_URLS = ["/admin/login", "/admin/config"];
+/** 登录接口本身不需要令牌；配置接口公开可读，但带令牌时会返回管理员专属字段。 */
+const PUBLIC_URLS = ["/admin/login"];
 
 export function getAdminToken() {
   return sessionStorage.getItem(TOKEN_KEY) || "";
@@ -251,13 +251,19 @@ export const dataApi = {
     http.get("/data/logs/content", { params: { name, lines } }),
   inspect: (name) => http.post(`/data/backups/${encodeURIComponent(name)}/inspect`),
   removeBackup: (name) => http.delete(`/data/backups/${encodeURIComponent(name)}`),
-  restore: (name) => http.post(`/data/restore/${encodeURIComponent(name)}`),
+  restore: (name, adminPassword) =>
+    http.post(`/data/restore/${encodeURIComponent(name)}`, null, {
+      headers: { "X-Admin-Password": adminPassword },
+    }),
   download: (name) =>
     saveAuthenticatedFile(`/api/data/backups/${encodeURIComponent(name)}/download`, {}, name),
-  restoreUpload: async (file) => {
+  restoreUpload: async (file, adminPassword) => {
     const buffer = await file.arrayBuffer();
     return http.put("/data/restore", buffer, {
-      headers: { "Content-Type": "application/octet-stream" },
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Admin-Password": adminPassword,
+      },
       timeout: 120000,
     });
   },

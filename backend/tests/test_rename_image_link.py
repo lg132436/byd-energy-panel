@@ -51,7 +51,7 @@ def watch_dir(session, tmp_path):
     return d
 
 
-def _make_order(session, image_name: str) -> FuelOrder:
+def _make_order(session, image_name: str, image_hash: str | None = None) -> FuelOrder:
     from datetime import datetime
 
     o = FuelOrder(
@@ -59,7 +59,7 @@ def _make_order(session, image_name: str) -> FuelOrder:
         amount=100.0,
         volume_liters=13.5,
         image_name=image_name,
-        image_hash="deadbeef",
+        image_hash=image_hash,
     )
     session.add(o)
     session.flush()
@@ -80,7 +80,7 @@ def test_rename_updates_business_table(session, watch_dir):
     rec.status = "ingested"
     session.flush()
 
-    order = _make_order(session, "old_name.jpg")
+    order = _make_order(session, "old_name.jpg", rec.file_hash)
     session.commit()
 
     # 改名（删旧建新，内容完全相同 → 同 sha256）
@@ -108,7 +108,7 @@ def test_rename_keeps_image_accessible(session, watch_dir):
     rec, _ = watch_service.register_file(session, "fuel", old)
     rec.status = "ingested"
     session.flush()
-    order = _make_order(session, "a.jpg")
+    order = _make_order(session, "a.jpg", rec.file_hash)
     session.commit()
 
     new = watch_dir / "b.jpg"
@@ -135,7 +135,7 @@ def test_rename_updates_all_three_tables(session, watch_dir):
     rec.status = "ingested"
     session.flush()
 
-    f = _make_order(session, "shared.jpg")
+    f = _make_order(session, "shared.jpg", rec.file_hash)
     c = ChargingOrder(
         charge_date=date(2026, 12, 1), total_amount=10.0,
         energy_kwh=5.0, duration_minutes=10.0, image_name="shared.jpg",
@@ -250,8 +250,8 @@ def test_rename_does_not_touch_other_images(session, watch_dir):
     rec_a.status = rec_b.status = "ingested"
     session.flush()
 
-    order_a = _make_order(session, "keep_a.jpg")
-    order_b = _make_order(session, "keep_b.jpg")
+    order_a = _make_order(session, "keep_a.jpg", rec_a.file_hash)
+    order_b = _make_order(session, "keep_b.jpg", rec_b.file_hash)
     session.commit()
 
     # 只改 a 的名字
@@ -272,7 +272,7 @@ def test_rename_helper_returns_affected_count(session, watch_dir):
     a.write_bytes(FAKE_JPEG)
     rec, _ = watch_service.register_file(session, "fuel", a)
     session.flush()
-    _make_order(session, "cnt.jpg")
+    _make_order(session, "cnt.jpg", rec.file_hash)
     session.commit()
 
     n = watch_service._rename_in_business_tables(session, "cnt.jpg", "cnt2.jpg")

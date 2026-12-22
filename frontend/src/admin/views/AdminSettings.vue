@@ -668,12 +668,12 @@
           <label>上传图片</label>
           <el-upload
             :show-file-list="false"
-            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            accept="image/png,image/jpeg,image/webp"
             :before-upload="onIconUpload"
           >
-            <el-button size="small">选择 PNG / JPG / WebP / SVG</el-button>
+            <el-button size="small">选择 PNG / JPG / WebP</el-button>
           </el-upload>
-          <span class="brand-hint">不超过 512 KB，SVG 中不允许脚本</span>
+          <span class="brand-hint">不超过 512 KB，仅支持 PNG / JPG / WebP</span>
         </div>
 
         <!--

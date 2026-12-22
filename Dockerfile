@@ -4,12 +4,13 @@
 # 这样群晖上只需要跑一个容器、一个端口。
 
 # ---------- 阶段 1：构建前端 ----------
-FROM node:20-alpine AS frontend
+FROM node:24-alpine AS frontend
 
 WORKDIR /build
 # 先只拷贝依赖清单，让这一层可以被缓存
-COPY frontend/package.json frontend/.npmrc ./frontend/
-RUN cd frontend && npm install --no-audit --no-fund
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml frontend/.npmrc ./frontend/
+RUN npm install --global pnpm@11.28.5 \
+    && cd frontend && pnpm install --frozen-lockfile
 
 # ⚠ 2026-12-16（用户要求优化部署流程）：
 #   每次部署由 deploy_2.py 传入新的 DEPLOY_NONCE，只有「源码 COPY + vite build」
@@ -17,7 +18,7 @@ RUN cd frontend && npm install --no-audit --no-fund
 ARG DEPLOY_NONCE=0
 COPY frontend ./frontend
 # 产物直接输出到 backend/app/static（见 vite.config.js 的 outDir）
-RUN echo "[deploy] nonce=$DEPLOY_NONCE" && cd frontend && npx vite build
+RUN echo "[deploy] nonce=$DEPLOY_NONCE" && cd frontend && pnpm build
 
 # ---------- 阶段 2：运行后端 ----------
 FROM python:3.12-slim AS runtime
@@ -65,7 +66,7 @@ COPY requirements.txt requirements-ocr.txt ./
 # 两段安装 OCR 依赖（顺序不能反，原因见两个 requirements 文件里的注释）：
 #   1. 先装 opencv-python-headless 等常规依赖（不需要 X11 库）
 #   2. 再用 --no-deps 装 rapidocr 本体，避免它把完整版 opencv 装回来
-RUN pip install --upgrade pip \
+RUN python -m pip install --upgrade pip==26.2.1 \
     && pip install -r requirements.txt \
     && pip install --no-deps -r requirements-ocr.txt \
     && python -c "import cv2, onnxruntime; print('opencv', cv2.__version__, '| onnxruntime', onnxruntime.__version__)"

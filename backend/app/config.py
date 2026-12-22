@@ -70,6 +70,14 @@ def trust_proxy_headers() -> bool:
     return os.environ.get("BYD_TRUST_PROXY_HEADERS", "0").strip().lower() in {"1", "true", "yes"}
 
 
+def ai_allowed_hosts() -> frozenset[str]:
+    """允许 AI 请求访问的 HTTPS 主机名白名单（逗号分隔）。"""
+    raw = os.environ.get("BYD_AI_ALLOWED_HOSTS", "api.deepseek.com")
+    return frozenset(
+        item.strip().lower().rstrip(".") for item in raw.split(",") if item.strip()
+    )
+
+
 def brand_icon_max_bytes() -> int:
     """自定义品牌图标的体积上限（字节）。"""
     return 512 * 1024
@@ -78,3 +86,7 @@ def brand_icon_max_bytes() -> int:
 def ensure_dirs() -> None:
     for path in (DATA_DIR, BACKUP_DIR, LOG_DIR, UPLOAD_DIR):
         path.mkdir(parents=True, exist_ok=True)
+    try:
+        BACKUP_DIR.chmod(0o700)
+    except OSError:
+        pass

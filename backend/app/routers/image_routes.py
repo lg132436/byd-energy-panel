@@ -190,7 +190,7 @@ def make_image_routes(
         db.flush()
 
         # ② 还有别的记录在用这张图吗？
-        others = image_link.hash_used_by(db, digest)
+        others = image_link.records_referencing(db, name, digest)
         if others:
             db.commit()
             names = "、".join(f"{lbl}#{rid}" for lbl, rid in others)

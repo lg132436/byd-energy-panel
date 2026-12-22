@@ -20,6 +20,10 @@ function buildOption() {
   const p = palette();
   const mobile = isMobileWidth();
   const base = baseOption(p, mobile);
+  const esc = (value) => String(value ?? "").replace(
+    /[&<>"']/g,
+    (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch],
+  );
   const data = props.points.map((item) => ({
     value: [item.qty, item.minutes, item.price],
     detail: item,
@@ -40,14 +44,13 @@ function buildOption() {
       formatter: (params) => {
         const item = params.data.detail;
         const lines = [
-          `<b>${item.ts}</b>`,
+          `<b>${esc(item.ts)}</b>`,
           `充电 ${Number(item.qty).toFixed(1)} 度 · ${Math.round(item.minutes)} 分`,
           `金额 ${item.amount == null ? "—" : `¥${Number(item.amount).toFixed(2)}`} · 单价 ${Number(
             item.price,
           ).toFixed(2)} 元/度`,
-          `电量区间 ${item.soc || "—"}`,
+          `电量区间 ${esc(item.soc || "—")}`,
         ];
-        if (item.note) lines.push(`备注 ${item.note}`);
         return lines.join("<br/>");
       },
     },

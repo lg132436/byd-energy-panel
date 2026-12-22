@@ -4,7 +4,7 @@ BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台
 手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.1**，官方镜像：
 
 ```
-ghcr.io/lg132436/byd-energy-panel:latest
+ghcr.io/lg132436/byd-energy-panel:2.1
 ```
 
 ## 界面预览
@@ -64,12 +64,13 @@ mkdir -p byd-energy-panel/data
 # 维护者从源码构建（会叠加 docker-compose.build.yml）：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 #
-# 镜像：ghcr.io/lg132436/byd-energy-panel:latest （linux/amd64，随 main 最新构建更新）
+# 镜像：ghcr.io/lg132436/byd-energy-panel:2.1 （linux/amd64，固定到已审阅发布 tag）
 
 services:
   # 服务名（compose 内部标识，也是日志前缀）
   byd-energy-panel:
-    image: ghcr.io/lg132436/byd-energy-panel:latest
+    # 固定到已审阅的发布 tag；main 分支构建只推 sha-* / edge，不再覆盖这个 tag。
+    image: ghcr.io/lg132436/byd-energy-panel:2.1
     pull_policy: missing
     container_name: byd-energy-panel
     restart: unless-stopped
@@ -97,6 +98,8 @@ services:
       BYD_ADMIN_PATH: ${BYD_ADMIN_PATH:-admin}
       # 更新检测：GitHub 仓库 owner/repo；公开仓库无需 token
       BYD_UPDATE_REPO: ${BYD_UPDATE_REPO:-lg132436/byd-energy-panel}
+      # AI 外部接口主机白名单（只允许 HTTPS；需要其它供应商时显式添加）
+      BYD_AI_ALLOWED_HOSTS: ${BYD_AI_ALLOWED_HOSTS:-api.deepseek.com}
 
     volumes:
       # 数据目录（库、备份、日志、上传文件都在这里，容器重建不丢）
@@ -113,6 +116,24 @@ services:
       timeout: 5s
       start_period: 5s
       retries: 3
+
+    # 纵深加固：应用以 root 入口对齐 /data 属主后 setpriv 降权，因此保留执行
+    # setpriv/chown 所需的最小能力；其余能力全部丢弃，禁止再提权。
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1536m
+    stop_grace_period: 20s
 
     logging:
       driver: json-file
@@ -138,6 +159,8 @@ TZ=Asia/Shanghai
 # 数据库和环境变量都没有密码时，后台入口对所有人关闭（不会无密码可进）。
 BYD_ADMIN_PASSWORD=
 BYD_TRUST_PROXY_HEADERS=0
+# AI 接口主机白名单：只允许 HTTPS；需要其它 OpenAI 兼容供应商时用逗号追加主机名
+BYD_AI_ALLOWED_HOSTS=api.deepseek.com
 
 # 后台入口的初始路径（默认 admin → http://<host>:<port>/admin）。
 # 部署后可在后台「系统设置 → 后台访问设置」里改，改完立即生效；
@@ -148,7 +171,7 @@ BYD_ADMIN_PATH=admin
 BYD_UPDATE_REPO=lg132436/byd-energy-panel
 
 # ---------------------------------------------------------------------------
-# 三个数据源目录（充电订单手机截图 / 加油机照片 / APP 月报所在的 NAS 宿主目录）
+# 三个数据源目录（手机截图 / 加油机照片 / APP 月报所在的 NAS 宿主目录）
 # ---------------------------------------------------------------------------
 #
 # ⚠ 这三项必须填（没有默认值）。漏填时 `docker compose up` 会报 invalid spec / empty section，
@@ -182,7 +205,7 @@ docker compose up -d
 - 前台：`http://<主机>:25678/`
 - 后台：`http://<主机>:25678/admin`（初始路径由 `BYD_ADMIN_PATH` 决定）
 - 首次启动后请在后台「系统设置」修改管理员密码与后台路径。
-- 官方镜像发布 `linux/amd64`。`:latest` 与 `:2.1` 随 `main` 最新构建滚动更新，日常拉取无需改 tag；需要固定到某个构建时可用 `:sha-<commit>`。
+- 官方镜像发布 `linux/amd64`。Compose 默认固定到已审阅的 `:2.1` 发布 tag；`main` 分支只推送 `:edge` 与不可变 `:sha-<commit>`。生产环境建议再固定到镜像 digest。升级前请先审阅新版本的安全变更。
 
 ### 4. 更新
 
@@ -222,7 +245,7 @@ docker compose up -d
 
 - 三个监控目录：充电订单截图、APP 月报截图、加油机照片；**目录决定业务类型**。
 - 支持自动 OCR 识别、校验、判重、入库；不确定的结果进入「OCR 异常管理」由人工核对，不写脏数据。
-- 目录路径可在后台「系统设置 → 数据源目录监控」修改；数据库里没有配置时使用 `.env` 的 `WATCH_*_DIR`。
+- 监控目录路径由 Compose 的 `WATCH_*_DIR` 挂载固定，后台只允许切换开关和轮询间隔。
 - 加油机数码管照片可选用 PaddleOCR 引擎：在后台对应卡片下载依赖后生效；未安装时转人工录入，不影响充电与月报识别。
 
 ### 图片与删除
@@ -245,9 +268,12 @@ docker compose up -d
 | `WATCH_MONTHLY_DIR` | APP 月报截图宿主目录 | 必填 |
 | `WATCH_FUEL_DIR` | 加油机照片宿主目录 | 必填 |
 | `BYD_UPDATE_REPO` | 检查更新使用的 GitHub 仓库 | `lg132436/byd-energy-panel` |
+| `BYD_AI_ALLOWED_HOSTS` | AI 接口允许访问的 HTTPS 主机名白名单（逗号分隔） | `api.deepseek.com` |
 
 > 管理员密码以 PBKDF2 哈希保存在数据库中：`BYD_ADMIN_PASSWORD` 只在数据库尚无密码时生效，之后请在后台修改。
 > 后台路径保存后以数据库为准，`BYD_ADMIN_PATH` 只是数据库无设置时的兜底。
+> 数据库恢复属于高风险操作：需要再次输入当前管理员密码，成功后全部管理员会话会被注销。
+> AI 接口只接受 HTTPS 且主机必须在 `BYD_AI_ALLOWED_HOSTS` 白名单中；默认仅放行 `api.deepseek.com`。
 
 ---
 

@@ -68,9 +68,17 @@ def list_notifications(
         like = f"%{keyword}%"
         stmt = stmt.where(Notification.title.like(like) | Notification.message.like(like))
     if date_from:
-        stmt = stmt.where(Notification.created_at >= datetime.fromisoformat(date_from))
+        try:
+            parsed_from = datetime.fromisoformat(date_from)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="日期格式应为 YYYY-MM-DD") from exc
+        stmt = stmt.where(Notification.created_at >= parsed_from)
     if date_to:
-        stmt = stmt.where(Notification.created_at <= datetime.fromisoformat(f"{date_to} 23:59:59"))
+        try:
+            parsed_to = datetime.fromisoformat(f"{date_to} 23:59:59")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="日期格式应为 YYYY-MM-DD") from exc
+        stmt = stmt.where(Notification.created_at <= parsed_to)
 
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
 

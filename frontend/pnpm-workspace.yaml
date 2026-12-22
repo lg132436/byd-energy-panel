@@ -1,0 +1,8 @@
+packages:
+  - "."
+
+# pnpm 11 的安装策略（.npmrc 旧写法从 v11 起被忽略）
+nodeLinker: hoisted
+allowBuilds:
+  esbuild: true
+  vue-demi: true

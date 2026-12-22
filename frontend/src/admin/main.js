@@ -108,8 +108,10 @@ async function bootstrapApp() {
   applyTheme(currentTheme());
 
   // 先校验登录态再渲染：本地令牌失效时直接停在登录页
-  const config = await bootstrap();
-  const base = `/${config.admin_path}`;
+  // 匿名配置不再泄露后台路径；从当前页面 URL 的第一段推导路由 base。
+  const initialPath = window.location.pathname.split("/").filter(Boolean)[0] || "admin";
+  const config = await bootstrap(initialPath);
+  const base = `/${config.admin_path || initialPath}`;
 
   const router = createRouter({
     history: createWebHistory(base),

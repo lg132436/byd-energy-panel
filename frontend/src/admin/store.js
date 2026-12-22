@@ -42,10 +42,14 @@ export const auth = reactive({
 });
 
 /** 读取后台入口配置（公开接口）：路径、品牌、是否已配置密码 */
-export async function loadConfig() {
+export async function loadConfig(fallbackAdminPath = "") {
   try {
     const data = await adminApi.config();
-    auth.config = { ...DEFAULT_CONFIG, ...data, brand: { ...DEFAULT_BRAND, ...(data.brand || {}) } };
+    // 匿名配置不再返回后台路径；登录前从当前 URL 推导 base。
+    // 登录后 /api/admin/config 会凭令牌返回权威路径。
+    const fallback = fallbackAdminPath || DEFAULT_CONFIG.admin_path;
+    const base = { ...DEFAULT_CONFIG, admin_path: fallback, url: `/${fallback}` };
+    auth.config = { ...base, ...data, brand: { ...DEFAULT_BRAND, ...(data.brand || {}) } };
   } catch {
     // 读不到配置时保持默认值，登录页仍然可用（只是提示信息略旧）
   }
@@ -59,8 +63,8 @@ export async function loadConfig() {
  * 这样哪怕本地还留着已经失效的令牌，也只会停在登录页，
  * 不会出现「后台页面能看、一点保存就说需要登录」。
  */
-export async function bootstrap() {
-  await loadConfig();
+export async function bootstrap(fallbackAdminPath = "") {
+  await loadConfig(fallbackAdminPath);
 
   const hadToken = Boolean(getAdminToken());
   auth.authed = false;

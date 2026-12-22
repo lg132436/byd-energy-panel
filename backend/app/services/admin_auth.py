@@ -60,12 +60,16 @@ class _Throttle:
     failures: int = 0
     locked_until: float = 0.0
     last_seen: float = 0.0
+    in_flight: int = 0
 
 
 _tokens: dict[str, _Session] = {}
 _throttle = _Throttle()
 _clients: dict[str, _Throttle] = {}
 _lock = threading.RLock()
+_auth_generation = 0
+#: PBKDF2 校验的并发闸门；全局状态锁只保护短临界区，不包住哈希计算。
+_verify_slots = threading.BoundedSemaphore(4)
 
 
 def client_key(request) -> str:
@@ -238,9 +242,36 @@ def login(session: Session, password: str, client_key: str = "local") -> dict:
                 "message": f"密码错误次数过多，请 {wait} 秒后再试",
                 "retry_after": wait,
             }
+        # 给正在校验的并发请求预留名额，防止无限并发同时通过“尚未失败”的预检查。
+        if state.failures + state.in_flight >= MAX_FAILURES:
+            return {
+                "ok": False,
+                "token": None,
+                "message": f"密码错误次数过多，请 {LOCK_SECONDS} 秒后再试",
+                "retry_after": LOCK_SECONDS,
+            }
+        state.in_flight += 1
+        generation = _auth_generation
 
-        # 密码验证也在锁内，避免并发请求同时通过“尚未失败”的预检查。
-        if not password_matches(session, password or ""):
+    try:
+        # PBKDF2 在全局状态锁外执行；并发闸门限制资源占用。
+        with _verify_slots:
+            password_ok = password_matches(session, password or "")
+    except BaseException:
+        with _lock:
+            state.in_flight = max(0, state.in_flight - 1)
+        raise
+
+    with _lock:
+        state.in_flight = max(0, state.in_flight - 1)
+        # 校验期间若密码已变更/测试重置，不能再用旧凭据签发新令牌。
+        if generation != _auth_generation or _clients.get(client_key) is not state:
+            return {
+                "ok": False, "token": None,
+                "message": "登录状态已变化，请重新登录", "retry_after": 0,
+            }
+        now = time.time()
+        if not password_ok:
             state.failures += 1
             _throttle.failures += 1
             if _throttle.failures >= GLOBAL_MAX_FAILURES:
@@ -273,6 +304,7 @@ def change_password(session: Session, old_password: str, new_password: str) -> s
 
     成功后把现有令牌全部作废，避免旧会话继续持有权限。
     """
+    global _auth_generation
     with _lock:
         if not configured(session):
             raise ValueError("后台管理入口未启用（未配置密码）")
@@ -293,7 +325,14 @@ def change_password(session: Session, old_password: str, new_password: str) -> s
         _clients.clear()
         _throttle.failures = 0
         _throttle.locked_until = 0.0
+        _auth_generation += 1
     return "密码已更新，请用新密码重新登录"
+
+
+def revoke_all_sessions() -> None:
+    """立即使全部内存管理员令牌失效（恢复数据库等高危操作后调用）。"""
+    with _lock:
+        _tokens.clear()
 
 
 def verify(token: str | None) -> bool:
@@ -329,8 +368,10 @@ def status(session: Session, token: str | None) -> dict:
 
 def reset_for_tests() -> None:
     """清空内存状态（仅测试用）。"""
+    global _auth_generation
     _tokens.clear()
     _clients.clear()
     _throttle.failures = 0
     _throttle.last_seen = 0.0
     _throttle.locked_until = 0.0
+    _auth_generation += 1

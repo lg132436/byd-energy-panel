@@ -167,11 +167,17 @@ def create_monthly(payload: MonthlyReportCreate, db: Session = Depends(get_db)):
     return report
 
 
-@router.get("/{report_id}", response_model=MonthlyReportOut, summary="月综合统计详情")
-def get_monthly(report_id: int, db: Session = Depends(get_db)):
+@router.get("/{report_id}", summary="月综合统计详情")
+def get_monthly(
+    report_id: int,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+    db: Session = Depends(get_db),
+):
     report = db.get(MonthlyReport, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="月综合记录不存在")
+    if not privacy.is_admin_request(x_admin_token):
+        return privacy.public_view(report, privacy.MONTHLY_PUBLIC_FIELDS)
     return report
 
 

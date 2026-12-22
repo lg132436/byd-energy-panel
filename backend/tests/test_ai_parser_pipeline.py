@@ -75,7 +75,7 @@ def ai_session(migrated_env, monkeypatch):
     with session_scope() as session:
         ai_parser.save_config(
             session, enabled=True, api_key="sk-test-key-123456",
-            base_url="https://example.invalid", model="deepseek-flash",
+            base_url="https://api.deepseek.com", model="deepseek-flash",
         )
         yield session
 

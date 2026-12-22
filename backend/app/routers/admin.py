@@ -61,18 +61,24 @@ _NO_CACHE_HEADERS = {
 
 
 @router.get("/config", summary="后台入口配置（当前路径、品牌、是否已启用密码）")
-def config_info(db: Session = Depends(get_db)):
+def config_info(
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+    db: Session = Depends(get_db),
+):
     current = admin_path.get_path(db)
-    return {
+    result = {
         "version": APP_VERSION,
-        "admin_path": current,
-        "url": f"/{current}",
         "enabled": admin_auth.configured(db),
         "min_password_len": admin_auth.MIN_PASSWORD_LEN,
         "brand": brand.read_settings(db),
         "path_hint": admin_path.MESSAGE_HINT,
         "reserved_paths": sorted(admin_path.RESERVED),
     }
+    # 自定义后台路径不作为鉴权边界，但也不应主动告诉匿名访客。
+    # 只有持有效管理员令牌时才返回当前路径；前端在登录前从当前 URL 推导 base。
+    if admin_auth.verify(x_admin_token):
+        result.update({"admin_path": current, "url": f"/{current}"})
+    return result
 
 
 @router.get(
@@ -103,9 +109,9 @@ def status(
     db: Session = Depends(get_db),
 ):
     result = admin_auth.status(db, x_admin_token)
-    result["locked_seconds"] = max(
-        result["locked_seconds"], admin_auth.client_locked_seconds(admin_auth.client_key(request)),
-    )
+    # 不给匿名状态接口提供锁定倒计时/令牌 TTL 等可用于探测的细节。
+    result.pop("locked_seconds", None)
+    result.pop("token_ttl", None)
     return result
 
 

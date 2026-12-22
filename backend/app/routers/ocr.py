@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -135,6 +136,7 @@ async def upload_image(request: Request, db: Session = Depends(get_db)):
 
     # 用扩展名对齐 MIME，避免把 png 存成 .jpg
     ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[content_type]
+    file_hash = hashlib.sha256(raw).hexdigest()
 
     # 用户 2026-11-22：
     #   「把手动上传的也放到监控目录，方便管理，用原文件名保存。」
@@ -162,18 +164,11 @@ async def upload_image(request: Request, db: Session = Depends(get_db)):
         except (TypeError, ValueError):
             _mtime = None
 
-    # 监控目录是**运行时配置**（存在数据库），这里查出来传给 save_original
-    _watch_dir = None
-    try:
-        from ..services import watch_settings as _ws
+    # 入库存原始名只能使用清洗后的纯文件名；真正落盘发生冲突时再以
+    # saved_path 的 basename 为准（下面会重新赋值），绝不保留 ../ 或绝对路径。
+    safe_original_name = image_store._safe_name(_orig_name or f"{file_hash}{ext}", ext)
 
-        _watch_dir = _ws.get_path(db, _itype) or None
-    except Exception:  # noqa: BLE001 - 取不到就走回落目录
-        _watch_dir = None
-    file_hash, saved_path, _ = image_store.save_original(
-        raw, content_type, name=_orig_name, image_type=_itype,
-        watch_dir=_watch_dir, mtime=_mtime,
-    )
+    # 先做哈希重复和像素限制，通过后才写监控目录，避免重复/超限上传留下垃圾。
     existing = db.execute(
         select(ImageRecord).where(ImageRecord.file_hash == file_hash)
     ).scalar_one_or_none()
@@ -185,7 +180,7 @@ async def upload_image(request: Request, db: Session = Depends(get_db)):
             "sample_rules": [],
         }
 
-    # 尺寸先校验，超限直接拒，避免存进来之后拖垮界面
+    # 尺寸先校验，超限直接拒，避免存进来之后拖垮界面。
     width = height = None
     tmp_dir = config.DATA_DIR / "ocr-images" / ".incoming"
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -206,10 +201,20 @@ async def upload_image(request: Request, db: Session = Depends(get_db)):
         except OSError:
             pass
 
-    # 文件名：HTTP 头只能是 ASCII，中文名（如「APP月统计.jpg」）必须先 URL 编码。
-    # 前端用 encodeURIComponent，这里解码还原；直传 ASCII 名也能正常工作。
-    raw_name = request.headers.get("x-file-name")
-    original_name = _unquote(raw_name) if raw_name else f"{file_hash}{ext}"
+    # 监控目录是运行时配置（存在数据库），这里查出来传给 save_original。
+    _watch_dir = None
+    try:
+        from ..services import watch_settings as _ws
+
+        _watch_dir = _ws.get_path(db, _itype) or None
+    except Exception:  # noqa: BLE001 - 取不到就走回落目录
+        _watch_dir = None
+    file_hash, saved_path, _ = image_store.save_original(
+        raw, content_type, name=safe_original_name, image_type=_itype,
+        watch_dir=_watch_dir, mtime=_mtime,
+    )
+    # 同名不同内容时落盘名会带 -1/-2，数据库必须与真实文件对齐。
+    original_name = _Path(saved_path).name
 
     # 图片业务类型：默认 charge（充电订单）。
     # 月报截图必须显式传 x-image-type: monthly，加油机照片传 fuel，
@@ -1986,24 +1991,12 @@ def _has_business_record(db: Session, image: ImageRecord) -> int | None:
         但如果它其实**已经成功入库**（订单表/加油表/月报表有对应记录），
         删掉原图会让那条业务记录失去凭证，所以这种情况只删异常、保留图片。
     """
-    if image is None or not image.file_hash:
+    if image is None:
         return None
+    from ..services import image_link
 
-    # 2026-11-22：查业务表的 image_hash。
-    # 图片哈希就是业务记录的指针：哪个表里有这个哈希，就说明它入到哪张表了。
-    # （processing_tasks 已移除，不再有兜底分支。）
-    from ..models import ChargingOrder as _CO
-    from ..models import FuelOrder as _FO
-    from ..models import MonthlyReport as _MR
-
-    for model in (_CO, _FO, _MR):
-        hit = db.execute(
-            select(model.id).where(model.image_hash == image.file_hash)
-            .order_by(model.id.desc()).limit(1)
-        ).scalar_one_or_none()
-        if hit is not None:
-            return hit
-    return None
+    hits = image_link.records_referencing(db, image.file_name, image.file_hash)
+    return hits[0][1] if hits else None
 
 
 @router.delete(
