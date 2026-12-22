@@ -52,7 +52,18 @@
         </span>
         <div class="side-brand-text">
           <div class="side-brand-title">{{ auth.config.brand.title }}</div>
-        <div class="side-brand-sub">管理后台 v{{ auth.config.version || "2.2" }}</div>
+        <div class="side-brand-sub">
+          <span>管理后台 v{{ auth.config.version || "2.2" }}</span>
+          <button
+            v-if="updateAvailable"
+            type="button"
+            class="side-update-badge"
+            title="发现新版本，点击前往版本与更新"
+            @click="goToUpdatePanel"
+          >
+            有新版本
+          </button>
+        </div>
         </div>
       </div>
 
@@ -155,7 +166,7 @@ import {
 } from "@element-plus/icons-vue";
 
 import { notificationApi, ocrIssueApi } from "@/api";
-import { auth, applyTheme, currentTheme, logout } from "./store";
+import { auth, applyTheme, currentTheme, logout, updateState, checkForUpdate } from "./store";
 import AdminLogin from "./AdminLogin.vue";
 import { useMobileLayout } from "@/composables/useMobileLayout";
 
@@ -249,6 +260,12 @@ const pending = ref(0);
 const ocrPending = ref(0);
 
 const currentTitle = computed(() => route.meta?.title || "管理后台");
+const updateAvailable = computed(
+  () =>
+    auth.authed &&
+    updateState.lastGood?.has_update === true &&
+    updateState.lastGood?.current_version === (auth.config.version || ""),
+);
 
 /**
  * 侧边栏品牌图标。
@@ -308,6 +325,25 @@ function isActive(item) {
 function toggleTheme() {
   theme.value = theme.value === "dark" ? "light" : "dark";
   applyTheme(theme.value);
+}
+
+/** 侧栏“有新版本”按钮：跳到系统设置并滚动到版本与更新面板。 */
+async function goToUpdatePanel() {
+  await router.push("/settings");
+  let attempts = 0;
+  const scrollToPanel = () => {
+    const panel = document.querySelector(".update-panel");
+    if (panel) {
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    // 设置页是异步路由组件，首次进入时可能还没挂载。
+    if (attempts < 15) {
+      attempts += 1;
+      window.setTimeout(scrollToPanel, 100);
+    }
+  };
+  scrollToPanel();
 }
 
 async function signOut() {
@@ -411,6 +447,7 @@ watch(
   (authed) => {
     if (authed) {
       loadPending();
+      checkForUpdate().catch(() => {});
     } else {
       pending.value = 0;
       ocrPending.value = 0;
@@ -470,6 +507,7 @@ function startPolling() {
     if (document.visibilityState === "hidden") return;
     if (!auth.authed) return;
     loadPending();
+    checkForUpdate().catch(() => {});
   }, POLL_MS);
 }
 
@@ -488,7 +526,10 @@ function stopPolling() {
  * `visibilitychange` 也监听，覆盖"切标签页"和"切窗口"两种情况。
  */
 function onWindowFocus() {
-  if (auth.authed) loadPending();
+  if (auth.authed) {
+    loadPending();
+    checkForUpdate().catch(() => {});
+  }
 }
 
 onMounted(() => {

@@ -41,6 +41,103 @@ export const auth = reactive({
   config: { ...DEFAULT_CONFIG },
 });
 
+/* ---------------- 自动检查更新 ---------------- */
+
+/**
+ * 更新检测结果供侧边栏和系统设置页共享。
+ *
+ * result 保存最近一次请求结果（包括失败，供设置页显示）；
+ * lastGood 只保存最近一次成功结果，自动检查失败时不把已有的“有新版本”提示清掉。
+ */
+export const updateState = reactive({
+  checking: false,
+  result: null,
+  lastGood: null,
+  checkedAt: 0,
+  lastAttemptOk: false,
+});
+
+const UPDATE_CACHE_KEY = "byd-admin-update-check";
+/** 自动检查最多每 6 小时访问一次 GitHub，避免刷新页面反复请求和触发限流。 */
+export const UPDATE_TTL_MS = 6 * 60 * 60 * 1000;
+/** GitHub 临时失败后最多每 10 分钟重试一次，不把错误结果缓存 6 小时。 */
+const UPDATE_RETRY_MS = 10 * 60 * 1000;
+let updatePromise = null;
+
+function updateMatchesVersion(result) {
+  return Boolean(result) && result.current_version === (auth.config.version || "");
+}
+
+function hydrateUpdateCache() {
+  if (updateState.lastGood) return;
+  try {
+    const cached = JSON.parse(localStorage.getItem(UPDATE_CACHE_KEY) || "null");
+    if (!cached || !updateMatchesVersion(cached.result)) return;
+    updateState.lastGood = cached.result;
+    updateState.result = cached.result;
+    updateState.checkedAt = Number(cached.checkedAt) || 0;
+    updateState.lastAttemptOk = true;
+  } catch {
+    // localStorage 不可用或缓存损坏时忽略，下一次仍可正常请求。
+  }
+}
+
+/**
+ * 自动或手动检查更新。
+ *
+ * - force=true：系统设置页手动点击「检查更新」时跳过 6 小时缓存；
+ * - 未登录时直接返回 null，避免发出必然 401 的请求；
+ * - 并发调用复用同一个 Promise，登录和定时轮询不会重复请求。
+ */
+export async function checkForUpdate({ force = false } = {}) {
+  if (!auth.authed) return null;
+  hydrateUpdateCache();
+  const now = Date.now();
+  const freshWindow = updateState.lastAttemptOk ? UPDATE_TTL_MS : UPDATE_RETRY_MS;
+  if (!force && updateState.checkedAt && now - updateState.checkedAt < freshWindow) {
+    return updateState.result || updateState.lastGood;
+  }
+  if (updatePromise) return updatePromise;
+
+  updateState.checking = true;
+  updatePromise = (async () => {
+    try {
+      const result = await adminApi.checkUpdate();
+      updateState.result = result;
+      updateState.checkedAt = Date.now();
+      updateState.lastAttemptOk = Boolean(result?.ok);
+      if (result?.ok) {
+        updateState.lastGood = result;
+        try {
+          localStorage.setItem(
+            UPDATE_CACHE_KEY,
+            JSON.stringify({ checkedAt: updateState.checkedAt, result }),
+          );
+        } catch {
+          // 匿名/隐私模式下 localStorage 不可用时只保留内存状态。
+        }
+      }
+      return result;
+    } finally {
+      updateState.checking = false;
+      updatePromise = null;
+    }
+  })();
+  return updatePromise;
+}
+
+function clearUpdateState() {
+  updateState.result = null;
+  updateState.lastGood = null;
+  updateState.checkedAt = 0;
+  updateState.lastAttemptOk = false;
+  try {
+    localStorage.removeItem(UPDATE_CACHE_KEY);
+  } catch {
+    // 忽略存储不可用。
+  }
+}
+
 /** 读取后台入口配置（公开接口）：路径、品牌、是否已配置密码 */
 export async function loadConfig(fallbackAdminPath = "") {
   try {
@@ -111,6 +208,7 @@ export async function logout() {
     setAdminToken("");
     auth.authed = false;
     auth.notice = "";
+    clearUpdateState();
   }
 }
 
@@ -118,6 +216,7 @@ export async function logout() {
 export function markSignedOut(message = "") {
   setAdminToken("");
   auth.authed = false;
+  clearUpdateState();
   if (message) auth.notice = message;
 }
 

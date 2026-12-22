@@ -37,7 +37,11 @@ def test_saved_default_brand_titles_are_renamed(session):
 
 def test_version_shown_in_brand_sub_and_update_panel_in_settings():
     app = _read("admin/AdminApp.vue")
-    assert '<div class="side-brand-sub">管理后台 v{{ auth.config.version || "2.2" }}</div>' in app
+    assert '<div class="side-brand-sub">' in app
+    assert '管理后台 v{{ auth.config.version || "2.2" }}' in app
+    assert 'v-if="updateAvailable"' in app
+    assert 'class="side-update-badge"' in app
+    assert '@click="goToUpdatePanel"' in app
     assert "top-version" not in app
     home = _read("admin/views/AdminHome.vue")
     assert "app-version-row" not in home
@@ -54,6 +58,35 @@ def test_version_shown_in_brand_sub_and_update_panel_in_settings():
     assert pkg["version"] == "2.2.0"
     store = _read("admin/store.js")
     assert 'version: "2.2"' in store
+
+
+def test_update_check_runs_automatically_and_prompt_scrolls_to_update_panel():
+    app = _read("admin/AdminApp.vue")
+    assert "updateState.lastGood?.has_update === true" in app
+    assert 'router.push("/settings")' in app
+    assert 'document.querySelector(".update-panel")' in app
+    assert "scrollIntoView" in app
+    # 登录、轮询、窗口重新聚焦都会触发自动检查。
+    assert app.count("checkForUpdate().catch") >= 3
+
+    store = _read("admin/store.js")
+    for token in (
+        "export const updateState",
+        "export async function checkForUpdate",
+        "UPDATE_TTL_MS",
+        "adminApi.checkUpdate()",
+        "localStorage.setItem",
+        "if (!auth.authed) return null",
+        "clearUpdateState()",
+    ):
+        assert token in store, token
+
+    settings = _read("admin/views/AdminSettings.vue")
+    assert "checkForUpdate({ force: true })" in settings
+    assert "checkForUpdate().catch" in settings
+    css = _read("styles/admin.css")
+    assert ".side-update-badge" in css
+    assert ".side-update-badge:focus-visible" in css
 
 
 def test_update_check_endpoint_requires_admin_and_reports_unconfigured(client, admin_client, monkeypatch):

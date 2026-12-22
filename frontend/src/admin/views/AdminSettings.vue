@@ -825,8 +825,8 @@
         <span class="version-badge">v{{ auth.config.version || "2.2" }}</span>
       </div>
       <p class="update-desc">
-        当前系统版本 <b>v{{ auth.config.version || "2.2" }}</b>。点击「检查更新」会读取 GitHub 仓库的最新正式 Release，
-        只提示是否有新版本，不会自动升级容器。
+        当前系统版本 <b>v{{ auth.config.version || "2.2" }}</b>。登录后台后会自动检查 GitHub 仓库的最新正式 Release（结果缓存 6 小时），
+        也可以点击「检查更新」立即查询；只提示是否有新版本，不会自动升级容器。
       </p>
       <div class="update-row">
         <el-button type="primary" size="small" :loading="checkingUpdate" @click="checkUpdate">
@@ -857,7 +857,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { SwitchButton, Refresh } from "@element-plus/icons-vue";
 
 import { adminApi, watchApi } from "@/api";
-import { auth, loadConfig, logout } from "../store";
+import { auth, loadConfig, logout, updateState, checkForUpdate } from "../store";
 
 const router = useRouter();
 
@@ -1326,17 +1326,14 @@ const notesForm = reactive({
 });
 const savingNotes = ref(false);
 const resettingNotes = ref(false);
-const checkingUpdate = ref(false);
-const updateResult = ref(null);
+const checkingUpdate = computed(() => updateState.checking);
+const updateResult = computed(() => updateState.result);
 
 async function checkUpdate() {
-  checkingUpdate.value = true;
   try {
-    updateResult.value = await adminApi.checkUpdate();
+    await checkForUpdate({ force: true });
   } catch (error) {
     ElMessage.error(error.message || "检查更新失败");
-  } finally {
-    checkingUpdate.value = false;
   }
 }
 
@@ -1625,6 +1622,8 @@ async function resetNotes() {
 
 onMounted(async () => {
   await Promise.all([loadPath(), loadBrand(), loadNotes(), loadWatch(), loadEngine()]);
+  // 共享自动检测：进入设置页时也确保检查一次（6 小时缓存内不会重复请求）。
+  checkForUpdate().catch(() => {});
   // 进页面时如果正在下载，直接接着看进度
   if (engine.value.progress?.running && !engineTimer) {
     engineTimer = setInterval(loadEngine, 2000);
