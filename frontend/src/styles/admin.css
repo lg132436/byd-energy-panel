@@ -106,6 +106,12 @@
   text-wrap: balance;
 }
 
+.side-brand-title.is-single-line {
+  font-size: 12px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
 .side-brand-sub {
   display: flex;
   align-items: center;

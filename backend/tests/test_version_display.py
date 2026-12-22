@@ -89,6 +89,17 @@ def test_update_check_runs_automatically_and_prompt_scrolls_to_update_panel():
     assert ".side-update-badge:focus-visible" in css
 
 
+def test_brand_title_within_twelve_chars_uses_single_line_style():
+    app = _read("admin/AdminApp.vue")
+    assert ':class="{ \'is-single-line\': brandTitleFitsSingleLine }"' in app
+    assert "Array.from(String(auth.config.brand?.title || \"\").trim()).length <= 12" in app
+    css = _read("styles/admin.css")
+    assert ".side-brand-title.is-single-line" in css
+    single_line = css.split(".side-brand-title.is-single-line", 1)[1].split("}", 1)[0]
+    assert "white-space: nowrap" in single_line
+    assert "font-size: 12px" in single_line
+
+
 def test_update_check_endpoint_requires_admin_and_reports_unconfigured(client, admin_client, monkeypatch):
     monkeypatch.delenv("BYD_UPDATE_REPO", raising=False)
     assert client.get("/api/admin/update-check").status_code in (401, 403)

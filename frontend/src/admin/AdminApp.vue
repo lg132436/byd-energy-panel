@@ -51,7 +51,9 @@
           <template v-else>{{ brandIcon.value }}</template>
         </span>
         <div class="side-brand-text">
-          <div class="side-brand-title">{{ auth.config.brand.title }}</div>
+          <div class="side-brand-title" :class="{ 'is-single-line': brandTitleFitsSingleLine }">
+            {{ auth.config.brand.title }}
+          </div>
         <div class="side-brand-sub">
           <span>管理后台 v{{ auth.config.version || "2.2" }}</span>
           <button
@@ -260,6 +262,10 @@ const pending = ref(0);
 const ocrPending = ref(0);
 
 const currentTitle = computed(() => route.meta?.title || "管理后台");
+// 品牌标题不超过 12 个字符时（含默认 12 字标题）缩小字号并单行显示；更长标题保留自动换行。
+const brandTitleFitsSingleLine = computed(
+  () => Array.from(String(auth.config.brand?.title || "").trim()).length <= 12,
+);
 const updateAvailable = computed(
   () =>
     auth.authed &&
