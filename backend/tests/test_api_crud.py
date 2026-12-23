@@ -525,6 +525,17 @@ def test_overview_shape(client):
         assert key in body["charts"]
 
 
+def test_overview_per_km_costs_use_matching_energy_amounts(client):
+    """EV/HEV 每公里费用分别使用对应能源金额与对应里程。"""
+    kpis = client.get("/api/stats/overview").json()["kpis"]
+    assert kpis["ev_cost_per_km"] == pytest.approx(
+        kpis["charging_amount"] / kpis["ev_mileage"]
+    )
+    assert kpis["hev_cost_per_km"] == pytest.approx(
+        kpis["fuel_amount"] / kpis["hev_mileage"]
+    )
+
+
 def test_overview_month_filter(client):
     body = client.get("/api/stats/overview", params={"month_from": "2026-01", "month_to": "2026-03"}).json()
     assert [month["key"] for month in body["months"]] == ["2026-01", "2026-02", "2026-03"]

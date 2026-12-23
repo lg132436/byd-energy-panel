@@ -311,7 +311,7 @@ const kpiItems = computed(() => {
       label: "累计纯电里程",
       value: one(data.ev_mileage),
       unit: "km",
-      desc: `占总里程 ${data.ev_ratio == null ? "" : pct(data.ev_ratio)}`,
+      desc: `占比 ${data.ev_ratio == null ? "—" : pct(data.ev_ratio)} · ${f2(data.ev_cost_per_km)}/公里`,
       tone: "--m-ev",
     },
     {
@@ -319,7 +319,7 @@ const kpiItems = computed(() => {
       label: "累计混动里程",
       value: one(data.hev_mileage),
       unit: "km",
-      desc: `占总里程 ${data.hev_ratio == null ? "" : pct(data.hev_ratio)}`,
+      desc: `占比 ${data.hev_ratio == null ? "—" : pct(data.hev_ratio)} · ${f2(data.hev_cost_per_km)}/公里`,
       tone: "--m-hev",
     },
     {
@@ -356,7 +356,7 @@ const kpiItems = computed(() => {
     },
     {
       key: "kmcost",
-      label: "平均每公里成本",
+      label: "综合每公里成本",
       value: data.cost_per_km == null ? "" : f2(data.cost_per_km),
       unit: "元",
       desc: "总费用 ÷ 行驶里程",
