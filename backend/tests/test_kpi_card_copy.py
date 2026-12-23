@@ -1,4 +1,4 @@
-"""前台 KPI 卡片的里程占比、每公里费用与综合成本命名。"""
+"""前台 KPI 卡片的里程占比与每公里费用所在位置。"""
 
 from __future__ import annotations
 
@@ -8,24 +8,39 @@ from pathlib import Path
 FE = Path(__file__).resolve().parents[2] / "frontend" / "src"
 
 
-def test_desktop_ev_hev_cards_show_ratio_and_per_km_cost():
+def test_desktop_mileage_cards_keep_ratio_and_overall_cost_keeps_old_name():
     src = (FE / "components" / "KpiGrid.vue").read_text(encoding="utf-8")
-    assert "占比 ${pct(k.ev_ratio)} · ${f2(k.ev_cost_per_km)}/公里" in src
-    assert "占比 ${pct(k.hev_ratio)} · ${f2(k.hev_cost_per_km)}/公里" in src
-    assert 'label: "综合每公里成本"' in src
-    assert "占总里程" not in src
-    assert "平均每公里成本" not in src
+    assert "desc: `占总里程 ${pct(k.ev_ratio)}`" in src
+    assert "desc: `占总里程 ${pct(k.hev_ratio)}`" in src
+    assert 'label: "平均每公里成本"' in src
+    assert "综合每公里成本" not in src
 
 
-def test_mobile_ev_hev_cards_show_ratio_and_per_km_cost():
+def test_desktop_energy_cards_move_per_km_cost_to_desc_line():
+    src = (FE / "components" / "KpiGrid.vue").read_text(encoding="utf-8")
+    assert 'desc: k.ev_cost_per_km == null ? "" : `${money(k.ev_cost_per_km)}/km`' in src
+    assert 'desc: k.hev_cost_per_km == null ? "" : `${money(k.hev_cost_per_km)}/km`' in src
+    assert "unitExtra: k.ev_cost_per_km" not in src
+    assert "unitExtra: k.hev_cost_per_km" not in src
+    assert 'desc: "行驶耗电 ÷ 纯电里程"' not in src
+    assert 'desc: "耗油 ÷ 混动里程"' not in src
+
+
+def test_mobile_mileage_cards_keep_ratio_and_overall_cost_keeps_old_name():
     src = (FE / "mobile" / "MobileDashboard.vue").read_text(encoding="utf-8")
     assert "pct(data.ev_ratio)" in src
     assert "pct(data.hev_ratio)" in src
-    assert "f2(data.ev_cost_per_km)}/公里" in src
-    assert "f2(data.hev_cost_per_km)}/公里" in src
-    assert 'label: "综合每公里成本"' in src
-    assert "占总里程" not in src
-    assert "平均每公里成本" not in src
+    assert "占总里程" in src
+    assert 'label: "平均每公里成本"' in src
+    assert "综合每公里成本" not in src
+
+
+def test_mobile_energy_cards_move_per_km_cost_to_desc_line():
+    src = (FE / "mobile" / "MobileDashboard.vue").read_text(encoding="utf-8")
+    assert 'desc: data.ev_cost_per_km == null ? "" : `${money(data.ev_cost_per_km)}/km`' in src
+    assert 'desc: data.hev_cost_per_km == null ? "" : `${money(data.hev_cost_per_km)}/km`' in src
+    assert 'desc: "行驶耗电 ÷ 纯电里程"' not in src
+    assert 'desc: "耗油 ÷ 混动里程"' not in src
 
 
 def test_per_km_costs_use_charging_and_fuel_amounts(client):

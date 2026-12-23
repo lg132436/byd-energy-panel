@@ -311,7 +311,7 @@ const kpiItems = computed(() => {
       label: "累计纯电里程",
       value: one(data.ev_mileage),
       unit: "km",
-      desc: `占比 ${data.ev_ratio == null ? "—" : pct(data.ev_ratio)} · ${f2(data.ev_cost_per_km)}/公里`,
+      desc: `占总里程 ${data.ev_ratio == null ? "" : pct(data.ev_ratio)}`,
       tone: "--m-ev",
     },
     {
@@ -319,7 +319,7 @@ const kpiItems = computed(() => {
       label: "累计混动里程",
       value: one(data.hev_mileage),
       unit: "km",
-      desc: `占比 ${data.hev_ratio == null ? "—" : pct(data.hev_ratio)} · ${f2(data.hev_cost_per_km)}/公里`,
+      desc: `占总里程 ${data.hev_ratio == null ? "" : pct(data.hev_ratio)}`,
       tone: "--m-hev",
     },
     {
@@ -343,7 +343,7 @@ const kpiItems = computed(() => {
       label: "百公里电耗",
       value: one(data.avg_electric_consumption),
       unit: "度/100km",
-      desc: "行驶耗电 ÷ 纯电里程",
+      desc: data.ev_cost_per_km == null ? "" : `${money(data.ev_cost_per_km)}/km`,
       tone: "--m-ev",
     },
     {
@@ -351,12 +351,12 @@ const kpiItems = computed(() => {
       label: "百公里油耗",
       value: one(data.avg_fuel_consumption),
       unit: "L/100km",
-      desc: "耗油 ÷ 混动里程",
+      desc: data.hev_cost_per_km == null ? "" : `${money(data.hev_cost_per_km)}/km`,
       tone: "--m-hev",
     },
     {
       key: "kmcost",
-      label: "综合每公里成本",
+      label: "平均每公里成本",
       value: data.cost_per_km == null ? "" : f2(data.cost_per_km),
       unit: "元",
       desc: "总费用 ÷ 行驶里程",
