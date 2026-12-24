@@ -60,7 +60,7 @@ jobs:
           tags: ${{ steps.image_tags.outputs.tags }}
           labels: |
             org.opencontainers.image.title=byd-energy-panel
-            org.opencontainers.image.version=2.2
+            org.opencontainers.image.version=2.3
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: |

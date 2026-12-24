@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..deps import Pagination, get_db, pagination, parse_date_end, parse_date_start
 from ..models import FuelOrder
 from ..schemas import FuelOrderCreate, FuelOrderOut, FuelOrderUpdate, FuelPage
-from ..services import image_link, monthly_recalc, notify
+from ..services import audit_log, image_link, monthly_recalc, notify
 from ..services import privacy
 from ..services.timeutil import now_local
 from .admin import require_admin
@@ -179,6 +179,10 @@ def create_fuel(payload: FuelOrderCreate, db: Session = Depends(get_db)):
 
     db.commit()
     db.refresh(order)
+    audit_log.log_record_created(
+        "加油记录", order.id, source="手动新增",
+        when=order.fuel_date, amount=order.amount,
+    )
     return order
 
 
@@ -248,6 +252,7 @@ def update_fuel(fuel_id: int, payload: FuelOrderUpdate, db: Session = Depends(ge
 
     db.commit()
     db.refresh(order)
+    audit_log.log_record_updated("加油记录", order.id, fields=changes.keys())
     return order
 
 
@@ -261,6 +266,7 @@ def delete_fuel(fuel_id: int, db: Session = Depends(get_db)):
     if order is None:
         raise HTTPException(status_code=404, detail="加油记录不存在")
     deleted_date = order.fuel_date
+    deleted_amount = order.amount
     db.delete(order)
     resolved = notify.mark_resolved_for_record(
         db, "fuel_order", fuel_id, "关联的加油记录已被删除，通知自动归档。"
@@ -269,6 +275,9 @@ def delete_fuel(fuel_id: int, db: Session = Depends(get_db)):
     # 明细少了 → 该月月报派生字段要重算（用户 2026-11-22）
     monthly_recalc.recalc_for_date(db, deleted_date, commit=False)
     db.commit()
+    audit_log.log_record_deleted(
+        "加油记录", fuel_id, when=deleted_date, amount=deleted_amount,
+    )
     return {"deleted": fuel_id, "archived_notifications": resolved}
 
 # ---- 图片关联（用户 2026-11-22）----

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..deps import Pagination, get_db, pagination, parse_date_end, parse_date_start
 from ..models import ChargingOrder
 from ..schemas import ChargingOrderCreate, ChargingOrderOut, ChargingOrderUpdate, ChargingPage
-from ..services import image_link, monthly_recalc, notify
+from ..services import audit_log, image_link, monthly_recalc, notify
 from ..services import privacy
 from ..services.timeutil import now_local
 from .admin import require_admin
@@ -342,6 +342,11 @@ def create_charging(payload: ChargingOrderCreate, db: Session = Depends(get_db))
 
     db.commit()
     db.refresh(order)
+    audit_log.log_record_created(
+        "充电订单", order.id, source="手动新增",
+        when=order.charge_date, amount=order.total_amount,
+        energy_kwh=order.energy_kwh,
+    )
     return order
 
 
@@ -461,6 +466,7 @@ def update_charging(order_id: int, payload: ChargingOrderUpdate, db: Session = D
 
     db.commit()
     db.refresh(order)
+    audit_log.log_record_updated("充电订单", order.id, fields=changes.keys())
     return order
 
 
@@ -475,6 +481,8 @@ def delete_charging(order_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="充电订单不存在")
     # 删除前先记下日期，删完要重算那个月
     deleted_date = order.charge_date
+    deleted_amount = order.total_amount
+    deleted_energy_kwh = order.energy_kwh
 
     db.delete(order)
     # 关联通知保留，并标注为已处理，避免同一问题一直挂着
@@ -486,6 +494,10 @@ def delete_charging(order_id: int, db: Session = Depends(get_db)):
     monthly_recalc.recalc_for_date(db, deleted_date, commit=False)
 
     db.commit()
+    audit_log.log_record_deleted(
+        "充电订单", order_id, when=deleted_date, amount=deleted_amount,
+        energy_kwh=deleted_energy_kwh,
+    )
     return {"deleted": order_id, "archived_notifications": resolved}
 
 # ---- 图片关联（用户 2026-11-22）----

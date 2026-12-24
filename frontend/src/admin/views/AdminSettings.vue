@@ -822,10 +822,10 @@
     <div class="panel update-panel">
       <div class="panel-head">
         <h3>版本与更新</h3>
-        <span class="version-badge">v{{ auth.config.version || "2.2" }}</span>
+        <span class="version-badge">v{{ auth.config.version || "2.3" }}</span>
       </div>
       <p class="update-desc">
-        当前系统版本 <b>v{{ auth.config.version || "2.2" }}</b>。登录后台后会自动检查 GitHub 仓库的最新正式 Release（结果缓存 6 小时），
+        当前系统版本 <b>v{{ auth.config.version || "2.3" }}</b>。登录后台后会自动检查 GitHub 仓库的最新正式 Release（结果缓存 6 小时），
         也可以点击「检查更新」立即查询；只提示是否有新版本，不会自动升级容器。
       </p>
       <div class="update-row">

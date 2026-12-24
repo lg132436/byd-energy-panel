@@ -41,7 +41,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import ImageRecord, MonthlyReport
-from ..services import monthly_recalc, notify, ocr_cache
+from ..services import audit_log, monthly_recalc, notify, ocr_cache
 from ..services import monthly_parser
 from ..services.timeutil import now_local
 
@@ -467,6 +467,10 @@ def ingest_monthly_image(db: Session, image_id: int) -> MonthlyIngestResult:
             warnings=parsed.warnings,
         )
 
+    audit_log.log_record_created(
+        "月报", report.id, source="识别入库",
+        when=f"{report.year:04d}-{report.month:02d}",
+    )
     written = {
         k: v for k, v in values.items() if k not in ("year", "month")
     }

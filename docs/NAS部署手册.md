@@ -24,14 +24,14 @@
    - 项目名称：`byd-energy-panel`
    - 路径：`/volume2/docker/byd-energy-panel`
    - 来源：**使用现有的 docker-compose.yml**
-3. 按向导继续并完成创建。系统会识别编排并**从 GHCR 拉取 latest 镜像**（当前版本 2.2）后启动，无需选择本地构建。
+3. 按向导继续并完成创建。系统会识别编排并**从 GHCR 拉取 latest 镜像**（当前版本 2.3）后启动，无需选择本地构建。
 4. 如果向导中有环境变量页面，可留空，直接使用同目录 `.env`。
 
 ## 三、访问与检查
 
 - 前台：`http://<NAS-IP>:25678/`
 - 后台：`http://<NAS-IP>:25678/admin`（如果改过 `BYD_ADMIN_PATH`，用新路径）
-- 健康检查：浏览器打开 `http://<NAS-IP>:25678/api/health`，应返回 `"status":"ok"` 与 `"version":"2.2"`。
+- 健康检查：浏览器打开 `http://<NAS-IP>:25678/api/health`，应返回 `"status":"ok"` 与 `"version":"2.3"`。
 - 容器状态：Container Manager → 容器 → `byd-energy-panel`，应显示运行中 / healthy。
 
 公网访问请使用 HTTPS 反向代理，只映射 Web 端口；不要公开 DSM、SSH 或后台管理端口。
@@ -83,4 +83,4 @@ docker compose up -d
 镜像自带已构建前端；`index.html` / `admin.html` 以 `no-store` 返回，普通刷新即可。如果使用了「添加到主屏幕」的独立窗口，关闭后重新打开。
 
 **版本与更新在哪看？**
-侧栏底部显示 `管理后台 v2.2`。登录后台后会自动检查 `BYD_UPDATE_REPO` 对应 GitHub 仓库的最新正式 Release（每 6 小时最多一次），有新版本时版本号旁会显示「有新版本」按钮，点击跳到「系统设置 → 版本与更新」面板；也可手动点「检查更新」。只提示，不自动升级。
+侧栏底部显示 `管理后台 v2.3`。登录后台后会自动检查 `BYD_UPDATE_REPO` 对应 GitHub 仓库的最新正式 Release（每 6 小时最多一次），有新版本时版本号旁会显示「有新版本」按钮，点击跳到「系统设置 → 版本与更新」面板；也可手动点「检查更新」。只提示，不自动升级。

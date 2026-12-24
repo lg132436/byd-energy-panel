@@ -41,7 +41,7 @@ from ..models import (
     ChargingOrder,
     ImageRecord,
 )
-from ..services import charging_dedup, monthly_recalc, notify, ocr_cache
+from ..services import audit_log, charging_dedup, monthly_recalc, notify, ocr_cache
 from ..services import charging_ingest_rules as rules
 from ..services.ocr_validation import ValidationReport, validate_order
 from ..services.timeutil import now_local
@@ -582,6 +582,11 @@ def ingest_image(
     #
     # 先 commit 再发通知：计数要用到刚落库的 processing_tasks，
     # 且通知失败绝不能影响已经成功的入库（_notify_from_payload 内部已吞异常）。
+    audit_log.log_record_created(
+        "充电订单", order.id, source="识别入库",
+        when=order.charge_date, amount=order.total_amount,
+        energy_kwh=order.energy_kwh,
+    )
     notify_id = None
     try:
         notify_id = _notify_ingest_success(db, image_id, order, result)

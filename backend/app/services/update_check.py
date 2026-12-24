@@ -5,8 +5,8 @@
   用于私有仓库（GitHub PAT 只需 read 权限即可，或者 Actions 自动 token 不适用本接口）。
 - 请求 GitHub `GET /repos/{owner}/{repo}/releases/latest`；
   `releases/latest` 不会返回 draft / prerelease，只有正式 Release 才会被当成新版本。
-- 当前版本来自 `app.version.APP_VERSION`（当前 2.2），按数字段比较：
-  2.0 < 2.0.1 < 2.1 < 2.2 < 3.0。
+- 当前版本来自 `app.version.APP_VERSION`（当前 2.3），按数字段比较：
+  2.0 < 2.0.1 < 2.1 < 2.2 < 2.3 < 3.0。
 - 不做自动安装，只返回是否有更新，由管理员决定怎么升级 Docker。
 """
 
@@ -33,7 +33,7 @@ def _version_key(value: object) -> tuple[int, int, int] | None:
     match = _VER_RE.match(str(value or "").strip())
     if not match:
         return None
-    # 2.0 → (2,0,0)，2.0.1 → (2,0,1)，2.1 → (2,1,0)，2.2 → (2,2,0)
+    # 2.0 → (2,0,0)，2.0.1 → (2,0,1)，2.1 → (2,1,0)，2.2 → (2,2,0)，2.3 → (2,3,0)
     return tuple(int(x or 0) for x in match.groups()[:3])  # type: ignore[return-value]
 
 

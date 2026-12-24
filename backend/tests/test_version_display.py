@@ -1,4 +1,4 @@
-"""版本号统一为 2.2；显示在 side-brand-sub；系统设置提供检查更新（用户 2026-12-21）。"""
+"""版本号统一为 2.3；显示在 side-brand-sub；系统设置提供检查更新（用户 2026-12-21）。"""
 
 from __future__ import annotations
 
@@ -17,11 +17,11 @@ def test_health_and_admin_config_report_version_2_2(client):
 
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "2.2"
+    assert health.json()["version"] == "2.3"
 
     config = client.get("/api/admin/config")
     assert config.status_code == 200
-    assert config.json()["version"] == "2.2"
+    assert config.json()["version"] == "2.3"
     assert config.json()["brand"]["title"] == APP_NAME
     assert APP_NAME == "BYD车辆能耗与费用面板"
 
@@ -38,7 +38,7 @@ def test_saved_brand_titles_are_not_rewritten(session):
 def test_version_shown_in_brand_sub_and_update_panel_in_settings():
     app = _read("admin/AdminApp.vue")
     assert '<div class="side-brand-sub">' in app
-    assert '管理后台 v{{ auth.config.version || "2.2" }}' in app
+    assert '管理后台 v{{ auth.config.version || "2.3" }}' in app
     assert 'v-if="updateAvailable"' in app
     assert 'class="side-update-badge"' in app
     assert '@click="goToUpdatePanel"' in app
@@ -53,11 +53,11 @@ def test_version_shown_in_brand_sub_and_update_panel_in_settings():
     api = _read("api/index.js")
     assert 'checkUpdate: () => http.get("/admin/update-check")' in api
 
-    # npm 严格要求 3 段 semver；业务/接口/镜像统一显示 2.2（等价 2.2.0）
+    # npm 严格要求 3 段 semver；业务/接口/镜像统一显示 2.3（等价 2.3.0）
     pkg = json.loads((FE.parent / "package.json").read_text(encoding="utf-8"))
-    assert pkg["version"] == "2.2.0"
+    assert pkg["version"] == "2.3.0"
     store = _read("admin/store.js")
-    assert 'version: "2.2"' in store
+    assert 'version: "2.3"' in store
 
 
 def test_update_check_runs_automatically_and_prompt_scrolls_to_update_panel():
@@ -114,4 +114,4 @@ def test_update_check_endpoint_requires_admin_and_reports_unconfigured(client, a
     data = res.json()
     assert data["configured"] is False
     assert data["status"] == "unconfigured"
-    assert data["current_version"] == "2.2"
+    assert data["current_version"] == "2.3"

@@ -30,7 +30,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models import FuelOrder, ImageRecord
-from ..services import fuel_parser, monthly_recalc, notify, ocr_cache
+from ..services import audit_log, fuel_parser, monthly_recalc, notify, ocr_cache
 from ..services.fuel_pricing import derive_unit_price
 from ..services.timeutil import now_local
 
@@ -489,6 +489,10 @@ def ingest_image(db: Session, image_id: int) -> FuelIngestResult:
             status=note_status,
         )
         db.commit()
+        if backfilled:
+            audit_log.log_record_updated(
+                "加油记录", hit.id, detail="识别入库时回填照片时间",
+            )
         return FuelIngestResult(
             status=DUPLICATE, image_id=image_id, record_id=hit.id,
             message=message, time_backfilled=backfilled, fields=parsed.as_dict(),
@@ -527,6 +531,10 @@ def ingest_image(db: Session, image_id: int) -> FuelIngestResult:
             message=f"写入失败已回滚：{exc}", fields=parsed.as_dict(),
         )
 
+    audit_log.log_record_created(
+        "加油记录", order.id, source="识别入库",
+        when=order.fuel_date, amount=order.amount,
+    )
     return FuelIngestResult(
         status=WRITTEN,
         image_id=image_id,

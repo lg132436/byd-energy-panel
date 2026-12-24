@@ -28,7 +28,7 @@ def test_source_build_is_a_separate_override_file():
     assert "build:" in build
     assert "context: ." in build
     assert "dockerfile: Dockerfile" in build
-    assert "image: byd-energy-panel:2.2" in build
+    assert "image: byd-energy-panel:2.3" in build
 
 
 def test_readme_install_uses_pull_and_keeps_build_for_developers():
@@ -93,8 +93,8 @@ def test_workflow_actions_are_commit_pinned_and_not_rolling_release_tag():
                  "docker/build-push-action@"):
         trigger = workflow.index(name) + len(name)
         assert len(workflow[trigger:trigger + 40].split()[0]) == 40, name
-    assert "ghcr.io/${{ github.repository }}:2.2" not in workflow
-    assert "org.opencontainers.image.version=2.2" in workflow
+    assert "ghcr.io/${{ github.repository }}:2.3" not in workflow
+    assert "org.opencontainers.image.version=2.3" in workflow
 
 
 def test_readme_example_input_images_are_present_and_exif_free():

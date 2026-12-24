@@ -35,7 +35,7 @@ from ..models import (
     ImageRecord,
     Notification,
 )
-from ..services import notify
+from ..services import audit_log, notify
 from ..services import ocr_cache
 from ..services.image_meta import image_dimensions
 from ..services.timeutil import now_local as _now_local
@@ -1760,6 +1760,7 @@ def review_and_ingest(
                 raise HTTPException(status_code=422, detail=f"{label} 必须是数字")
 
     # ---- 写业务表 ----
+    updated_existing = False
     try:
         if image_type == "monthly":
             allowed = {
@@ -1786,6 +1787,7 @@ def review_and_ingest(
                 exists.updated_at = _now()
                 db.flush()
                 record = exists
+                updated_existing = True
             else:
                 record = MonthlyReport(**clean)
             business_type = "monthly_report"
@@ -1906,6 +1908,35 @@ def review_and_ingest(
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         raise HTTPException(status_code=500, detail=f"入库失败已回滚：{exc}")
+
+    if business_type == "monthly_report":
+        kind = "月报"
+        when = f"{record.year:04d}-{record.month:02d}"
+        amount = None
+        energy_kwh = None
+    elif business_type == "fuel_order":
+        kind = "加油记录"
+        when = record.fuel_date
+        amount = record.amount
+        energy_kwh = None
+    else:
+        kind = "充电订单"
+        when = record.charge_date
+        amount = record.total_amount
+        energy_kwh = record.energy_kwh
+    if updated_existing:
+        audit_log.log_record_updated(
+            kind, record.id,
+            detail=(
+                f"人工审核补齐 · "
+                f"{audit_log.record_brief(when=when, amount=amount, energy_kwh=energy_kwh)}"
+            ),
+        )
+    else:
+        audit_log.log_record_created(
+            kind, record.id, source="人工审核入库",
+            when=when, amount=amount, energy_kwh=energy_kwh,
+        )
 
     return {
         "ok": True,

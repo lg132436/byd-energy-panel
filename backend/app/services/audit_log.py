@@ -19,6 +19,7 @@ Returns:
 from __future__ import annotations
 
 import logging
+from datetime import date, datetime
 
 logger = logging.getLogger("byd-energy-panel.audit")
 
@@ -32,3 +33,89 @@ def log_operation(summary: str, method: str, path: str, status: int | None = Non
 def log_change(message: str, *args) -> None:
     """记录设置等参数变化详情（走同一 audit logger）。"""
     logger.log(logging.INFO, message, *args)
+
+
+def _day_text(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, (date, datetime)):
+        return value.strftime("%Y-%m-%d")
+    return str(value)
+
+
+def _kwh_text(value: object) -> str:
+    if value is None:
+        return ""
+    try:
+        rounded = round(float(value), 2)
+    except (TypeError, ValueError):
+        return ""
+    return f"{rounded:.2f}".rstrip("0").rstrip(".")
+
+
+def record_brief(
+    *, when: object = None, amount: float | None = None, energy_kwh: object = None,
+) -> str:
+    """记录摘要：只带日期、金额和充电度数，不带订单号/站点等敏感原文。"""
+    parts: list[str] = []
+    day = _day_text(when)
+    if day:
+        parts.append(day)
+    if amount is not None:
+        parts.append(f"¥{float(amount):.2f}")
+    kwh = _kwh_text(energy_kwh)
+    if kwh:
+        parts.append(f"{kwh}度")
+    return " · ".join(parts)
+
+
+def log_record_created(
+    kind: str,
+    record_id: int,
+    *,
+    source: str = "",
+    when: object = None,
+    amount: float | None = None,
+    energy_kwh: object = None,
+) -> None:
+    """记录一条业务入库（手动新增、识别入库、人工审核入库共用）。"""
+    parts = [
+        p for p in (
+            source,
+            record_brief(when=when, amount=amount, energy_kwh=energy_kwh),
+        ) if p
+    ]
+    suffix = f"（{' · '.join(parts)}）" if parts else ""
+    logger.info("数据入库：%s #%s%s", kind, record_id, suffix)
+
+
+def log_record_updated(
+    kind: str,
+    record_id: int,
+    *,
+    fields: object = None,
+    detail: str = "",
+) -> None:
+    """记录业务修改；fields 传字段名集合，detail 可写补充原因。"""
+    parts: list[str] = []
+    if fields is not None:
+        names = "、".join(str(name) for name in sorted(fields))
+        parts.append(f"字段：{names}" if names else "无字段变化")
+    if detail:
+        parts.append(detail)
+    suffix = f"（{' · '.join(parts)}）" if parts else ""
+    logger.info("数据修改：%s #%s%s", kind, record_id, suffix)
+
+
+def log_record_deleted(
+    kind: str,
+    record_id: int,
+    *,
+    when: object = None,
+    amount: float | None = None,
+    energy_kwh: object = None,
+) -> None:
+    """记录一条业务删除。"""
+    brief = record_brief(when=when, amount=amount, energy_kwh=energy_kwh)
+    suffix = f"（{brief}）" if brief else ""
+    logger.info("数据删除：%s #%s%s", kind, record_id, suffix)

@@ -1,7 +1,7 @@
 # BYD车辆能耗与费用面板
 
 BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台只读看板 + 独立管理后台**，自托管于 Docker。
-手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.2**，官方镜像：
+手机与桌面浏览器自适应，数据保存在本地 SQLite；当前版本 **2.3**，官方镜像：
 
 ```
 ghcr.io/lg132436/byd-energy-panel:latest
@@ -80,7 +80,7 @@ mkdir -p byd-energy-panel/data
 ### 1. `docker-compose.yml`
 
 ```yaml
-# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.2）
+# BYD车辆能耗与费用面板 —— 官方 Docker Compose 部署（2.3）
 #
 # 普通安装：直接拉取 GHCR 镜像，无需源码和本地构建
 #   mkdir -p data           # 必须先建宿主数据目录，否则启动会 Bind mount failed
@@ -346,7 +346,7 @@ python -m pytest tests -q -p no:cacheprovider
 docker compose -f docker-compose.yml -f docker-compose.build.yml -p byd-energy-panel up -d --build
 ```
 
-该方式构建本地镜像 `byd-energy-panel:2.2`，不会推送 GHCR；普通用户直接使用上面的 GHCR 拉取安装即可。
+该方式构建本地镜像 `byd-energy-panel:2.3`，不会推送 GHCR；普通用户直接使用上面的 GHCR 拉取安装即可。
 部署权限在服务端校验：写接口、后台范围和数据下载需要 `X-Admin-Token`；`BYD_ENV=production` 时关闭交互式 API 文档 `/docs`。
 
 ---

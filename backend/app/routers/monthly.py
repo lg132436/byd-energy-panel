@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..deps import Pagination, get_db, pagination
 from ..models import ChargingOrder, FuelOrder, MonthlyReport
 from ..schemas import MonthlyPage, MonthlyReportCreate, MonthlyReportOut, MonthlyReportUpdate
-from ..services import image_link, monthly_recalc, notify
+from ..services import audit_log, image_link, monthly_recalc, notify
 from ..services import privacy
 from ..services.timeutil import now_local
 from .admin import require_admin
@@ -165,6 +165,10 @@ def create_monthly(payload: MonthlyReportCreate, db: Session = Depends(get_db)):
     # 月报补齐后，把「该月尚无月度汇总」的提醒自动归档，不需要人工再点一次
     if notify.resolve_month_pending(db, report.year, report.month):
         db.commit()
+    audit_log.log_record_created(
+        "月报", report.id, source="手动新增",
+        when=f"{report.year:04d}-{report.month:02d}",
+    )
     return report
 
 
@@ -259,6 +263,7 @@ def update_monthly(report_id: int, payload: MonthlyReportUpdate, db: Session = D
     # 改年月后，新月份若也有「尚无月度汇总」的提醒，一并归档
     if notify.resolve_month_pending(db, report.year, report.month):
         db.commit()
+    audit_log.log_record_updated("月报", report.id, fields=changes.keys())
     return report
 
 
@@ -332,8 +337,10 @@ def delete_monthly(report_id: int, db: Session = Depends(get_db)):
     report = db.get(MonthlyReport, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="月综合记录不存在")
+    deleted_when = f"{report.year:04d}-{report.month:02d}"
     db.delete(report)
     db.commit()
+    audit_log.log_record_deleted("月报", report_id, when=deleted_when)
     return {"deleted": report_id}
 
 # ---- 图片关联（用户 2026-11-22）----

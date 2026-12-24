@@ -59,7 +59,7 @@
             {{ auth.config.brand.title }}
           </div>
         <div class="side-brand-sub">
-          <span>管理后台 v{{ auth.config.version || "2.2" }}</span>
+          <span>管理后台 v{{ auth.config.version || "2.3" }}</span>
           <button
             v-if="updateAvailable"
             type="button"
