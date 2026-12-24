@@ -5,6 +5,7 @@ BYD车辆能耗与费用面板：充电、加油与月度能耗统计，**前台
 
 ```
 ghcr.io/lg132436/byd-energy-panel:latest
+lg132436/byd-energy-panel:latest
 ```
 
 
