@@ -57,6 +57,14 @@
       </template>
 
       <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        class="test-alert"
+        title="仅建议本地解析器无法处理时启用 AI 解析；本地解析器能处理的订单截图，转 AI 解析并不能提升准确率。"
+      />
+
+      <el-alert
         v-if="!config.runtime_ready"
         type="error"
         :closable="false"
